@@ -101,6 +101,11 @@ export default function App() {
   const next = world ? Date.parse(world.nextUpdateAt) - now : 0;
   return (
     <main className="app-shell">
+      {updates.worker && (
+        <div className="update-notice" role="status" style={{position:'sticky',top:0,zIndex:1000,margin:'0 0 12px',background:'#e4efd9'}}>
+          새 버전이 준비됐어요.<button onClick={updates.update} style={{minHeight:44,fontWeight:700}}>업데이트</button>
+        </div>
+      )}
       <header className="app-header">
         <a className="app-brand" href={import.meta.env.BASE_URL}>
           <span aria-hidden="true">▥</span>
@@ -114,11 +119,6 @@ export default function App() {
           </button>
         )}
       </header>
-      {updates.worker && (
-        <div className="update-notice">
-          새 버전이 준비됐어요.<button onClick={updates.update}>새 버전 열기</button>
-        </div>
-      )}
       {session.user ? (
         <>
           <nav className="main-navigation" aria-label="주요 화면">
