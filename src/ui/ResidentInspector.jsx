@@ -1,4 +1,5 @@
 import React, { lazy, Suspense, useState } from 'react';
+import { CityIcon } from './CityIcon';
 import ResidentAvatar from '../ResidentAvatar';
 import { combatStats, progression } from '../progression.mjs';
 import { balance } from '../economy.mjs';
@@ -14,7 +15,7 @@ export default function ResidentInspector({ resident, world, onClose, onSelect, 
       <div className="panel-title">
         <h2>따라보는 주민</h2>
         <button onClick={onClose} aria-label="주민 선택 해제">
-          닫기 ×
+          <CityIcon name="x"/> 닫기
         </button>
       </div>
       <div className="resident-profile">
@@ -30,7 +31,7 @@ export default function ResidentInspector({ resident, world, onClose, onSelect, 
       {player.age !== null && player.age !== undefined && (
         <div className="survival-summary">
           <span>{Math.floor(player.age)}세</span>
-          <span>지갑 {balance(world, player.id)}G</span>
+          <span><CityIcon name="coins"/> 지갑 {balance(world, player.id)}G</span>
           <span>음식 {player.food?.length || 0}개</span>
         </div>
       )}
@@ -68,7 +69,7 @@ export default function ResidentInspector({ resident, world, onClose, onSelect, 
       <div className="resident-vitals">
         {player.hp !== undefined && (
           <label>
-            체력 <meter min="0" max={combatStats(player).maxHp} value={player.hp} />
+            <span className="vital-name hp"><CityIcon name="heart"/> 체력</span> <meter min="0" max={combatStats(player).maxHp} value={player.hp} />
             <b>
               {player.hp}/{combatStats(player).maxHp}
             </b>
@@ -76,16 +77,16 @@ export default function ResidentInspector({ resident, world, onClose, onSelect, 
         )}
         {player.hunger !== undefined && (
           <label>
-            허기 <meter min="0" max="100" low="40" high="75" optimum="20" value={player.hunger} />
+            <span className="vital-name hunger"><CityIcon name="utensils"/> 허기</span> <meter min="0" max="100" low="40" high="75" optimum="20" value={player.hunger} />
             <b>{player.hunger}</b>
           </label>
         )}
         <label>
-          에너지 <meter min="0" max="100" value={player.energy} />
+          <span className="vital-name energy"><CityIcon name="zap"/> 에너지</span> <meter min="0" max="100" value={player.energy} />
           <b>{player.energy}</b>
         </label>
         <label>
-          성장 <progress max={growth.required} value={growth.inLevel} />
+          <span className="vital-name xp"><CityIcon name="sparkles"/> 성장</span> <progress max={growth.required} value={growth.inLevel} />
           <b>
             {growth.inLevel}/{growth.required} XP
           </b>
