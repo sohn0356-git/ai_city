@@ -17,6 +17,7 @@ import PlaceInspector from './ui/PlaceInspector';
 import Welcome from './ui/Welcome';
 import { formatDate } from './ui/format.mjs';
 import './app.css';
+import {CityIcon, CityLoading} from './ui/CityIcon';
 const CityRecords = lazy(() => import('./ui/CityRecords'));
 const DungeonView = lazy(() => import('./DungeonView'));
 const initialSelection = { view: 'city', residentId: null, placeId: 'all' };
@@ -103,12 +104,12 @@ export default function App() {
     <main className="app-shell">
       {updates.worker && (
         <div className="update-notice" role="status" style={{position:'sticky',top:0,zIndex:1000,margin:'0 0 12px',background:'#e4efd9'}}>
-          새 버전이 준비됐어요.<button onClick={updates.update} style={{minHeight:44,fontWeight:700}}>업데이트</button>
+          새 버전이 준비됐어요.<button onClick={updates.update} style={{minHeight:44,fontWeight:700}}><CityIcon name="refresh-cw"/>업데이트</button>
         </div>
       )}
       <header className="app-header">
         <a className="app-brand" href={import.meta.env.BASE_URL}>
-          <span aria-hidden="true">▥</span>
+          <img className="city-brand-icon" src={import.meta.env.BASE_URL+"icon.svg"} alt=""/>
           <span>
             AI CITY<small>주민들의 하루</small>
           </span>
@@ -132,7 +133,7 @@ export default function App() {
                 aria-current={selection.view === id ? 'page' : undefined}
                 onClick={() => dispatch({ type: 'view', view: id })}
               >
-                {label}
+                <CityIcon name={{city:'map',residents:'users',records:'book-open'}[id]}/>{label}
               </button>
             ))}
           </nav>
@@ -153,9 +154,7 @@ export default function App() {
             </div>
           )}
           {!observation ? (
-            <div className="empty-state" role="status">
-              {error ? '도시를 불러오지 못했어요.' : '도시를 불러오는 중…'}
-            </div>
+            error ? <div className="empty-state" role="alert">도시를 불러오지 못했어요.</div> : <CityLoading/>
           ) : (
             <>
               <div className="world-status">
