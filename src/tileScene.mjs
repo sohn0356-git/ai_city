@@ -31,5 +31,18 @@ export function createTileScene(world){
 }
 export function drawTileScene(ctx,image,scene){
  ctx.imageSmoothingEnabled=false;ctx.clearRect(0,0,MAP_WIDTH,MAP_HEIGHT);
- for(const item of [...scene.terrain,...scene.props])ctx.drawImage(image,item.tile%8*TILE,Math.floor(item.tile/8)*TILE,TILE,TILE,item.x,item.y,item.size,item.size);
+ const draw=item=>ctx.drawImage(image,item.tile%8*TILE,Math.floor(item.tile/8)*TILE,TILE,TILE,item.x,item.y,item.size,item.size);
+ for(const item of scene.terrain)draw(item);
+ // Deterministic pixel details: no simulation RNG or external assets.
+ for(const item of scene.terrain){
+  if(item.tile!==0&&item.tile!==1)continue;
+  const n=(item.x*17+item.y*31)/32;
+  if(n%7===0){ctx.fillStyle='#719b59';ctx.fillRect(item.x+8,item.y+20,2,5);ctx.fillRect(item.x+10,item.y+18,2,5);ctx.fillStyle='#b5cf82';ctx.fillRect(item.x+12,item.y+22,2,3);}
+  if(n%19===0){ctx.fillStyle='#567e49';ctx.fillRect(item.x+23,item.y+22,2,5);ctx.fillStyle='#f5d58b';ctx.fillRect(item.x+21,item.y+19,6,3);ctx.fillStyle='#fff0c2';ctx.fillRect(item.x+23,item.y+17,2,2);}
+ }
+ for(const item of scene.props){
+  ctx.fillStyle='rgba(36,61,38,.19)';
+  ctx.fillRect(item.x+item.size*.15,item.y+item.size*.78,item.size*.75,item.size*.16);
+  draw(item);
+ }
 }
