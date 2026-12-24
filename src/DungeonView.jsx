@@ -147,14 +147,27 @@ export default function DungeonView({
             )}
             {visible.map((r) => {
               const pos = caveResidentPoint(r.player.id);
+              const turn = r.activity.turn;
+              const plan = r.activity.plan;
+              const enemy = MONSTERS.find(m => m.id === plan?.monsterId) || floorMonster(floor);
+              const hp = Number(turn?.hp);
+              const enemyHp = Number(turn?.enemyHp);
               return (
                 <button
                   key={r.player.id}
                   className={'cave-resident ' + (r.player.id === selected ? 'focused' : '')}
                   style={{ left: pos.x * 32, top: pos.y * 32 }}
-                  onClick={() => onSelect(r.player.id)}
+                  onClick={() => { setZoom('1'); onSelect(r.player.id); }}
                 >
-                  <ResidentAvatar id={r.player.id} />
+                  <span className="live-duel" key={turn?.turn || 0}>
+                    <span className="duel-hero"><ResidentAvatar id={r.player.id} /></span>
+                    <span className="duel-impact" aria-hidden="true">✦</span>
+                    <span className="duel-enemy"><MonsterSprite monster={enemy}/></span>
+                  </span>
+                  <span className="duel-vitals">
+                    <span title="주민 체력">HP {Number.isFinite(hp) ? hp : '—'}</span>
+                    <span title="몬스터 체력">{enemy.name} {Number.isFinite(enemyHp) ? enemyHp : ''}</span>
+                  </span>
                   <strong>{r.player.name}</strong>
                   <small>
                     {r.activity.turn?.turn || 1}턴 · HP {r.activity.turn?.hp}
