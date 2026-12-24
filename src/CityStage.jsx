@@ -53,11 +53,12 @@ export default function CityStage({
     if (!node || !followed || zoom === 'fit') return;
     const left = (followed.x / 100) * WIDTH * scale - node.clientWidth / 2;
     const top = (followed.y / 100) * HEIGHT * scale - node.clientHeight / 2;
-    node.scrollTo({ left, top, behavior: 'smooth' });
+    node.scrollTo({ left, top, behavior: 'instant' });
   }, [selected, followed?.x, followed?.y, scale, zoom]);
+  const selectResident = (id) => { setZoom('1.5'); onSelect(id); };
   const present = (id) => residents.filter((r) => r.placeId === id).length;
   const opacity = (r) =>
-    (selected && r.player.id !== selected) || (building !== 'all' && r.placeId !== building)
+    (building !== 'all' && r.placeId !== building && !selected)
       ? 0.3
       : 1;
   return (
@@ -126,9 +127,10 @@ export default function CityStage({
                   left: `${r.x}%`,
                   top: `${r.y}%`,
                   opacity: opacity(r),
+                  zIndex: selected === r.player.id ? 300 : 100 + Math.round(r.y),
                   '--walk-duration': '1s',
                 }}
-                onClick={() => onSelect(r.player.id)}
+                onClick={() => selectResident(r.player.id)}
                 aria-label={`${r.player.name}, ${r.phase}, ${r.label}`}
               >
                 {selected === r.player.id && <span className="resident-bubble">{r.summary}</span>}
@@ -139,6 +141,7 @@ export default function CityStage({
           </div>
         </div>
       </div>
+      {followed && <aside className="live-resident-hud" aria-label="선택한 주민 정보"><ResidentAvatar id={followed.player.id}/><div><strong>{followed.player.name}</strong><small>{followed.player.role} · {followed.phase}</small><p>{followed.summary || followed.label}</p>{followed.player.goal && <small>꿈: {followed.player.goal}</small>}</div><button onClick={() => { setZoom("fit"); onSelect("all"); }}>추적 종료</button></aside>}
       <p className="map-hint">두 손가락으로 확대 · 한 손가락으로 이동</p>
     </section>
   );
