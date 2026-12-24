@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { CityIcon } from './CityIcon';
 import ResidentAvatar from '../ResidentAvatar';
 import { filterResidents } from '../observation.mjs';
 
@@ -19,7 +20,7 @@ export default function ResidentList({
         <h2>주민들</h2>
         <span>{filtered.length}명</span>
       </div>
-      <label className="search-field">
+      <label className="search-field"><CityIcon name="search"/>
         <span className="sr-only">이름, 직업, 활동 검색</span>
         <input
           type="search"
@@ -77,7 +78,7 @@ export default function ResidentList({
                 {r.player.illness ? ' · ' + r.player.illness.name : ''}
               </span>
             </span>
-            <span aria-hidden="true">↗</span>
+            <CityIcon name="chevron-right"/>
           </button>
         ))}
       </div>
