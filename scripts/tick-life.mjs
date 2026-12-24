@@ -1,6 +1,6 @@
 import { readFile, writeFile, mkdir, rename } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { gzipSync, gunzipSync } from 'node:zlib';
+import { readArchive, writeArchive } from './life-archive.mjs';
 import { createLife, advanceLife, validateLife } from '../src/simulation/engine.mjs';
 import { migrateSurvival } from '../src/simulation/survival.mjs';
 import { archiveDay, compactReplay } from '../src/simulation/replay.mjs';
@@ -56,7 +56,7 @@ export async function tickLife({
     if (!fresh) continue;
     let saved;
     try {
-      saved = JSON.parse(gunzipSync(await readFile(path)).toString('utf8'));
+      saved = await readArchive(path);
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
     }
@@ -72,7 +72,7 @@ export async function tickLife({
           a.id.localeCompare(b.id),
       );
     }
-    await writeFile(path + '.tmp', gzipSync(JSON.stringify(fresh), { level: 9 }));
+    await writeArchive(path + '.tmp', fresh);
     await rename(path + '.tmp', path);
     const entry = {
       day,
