@@ -6,9 +6,15 @@
   "start_url": "/ai_city/",
   "scope": "/ai_city/",
   "display": "standalone",
-  "background_color": "#f3f1eb",
-  "theme_color": "#16243a",
+  "background_color": "#233e34",
+  "theme_color": "#233e34",
   "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
     {
       "src": "icon-192.png",
       "sizes": "192x192",
