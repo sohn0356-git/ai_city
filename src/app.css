@@ -1219,3 +1219,16 @@
   border-radius: 8px;
   color: #895f44;
 }
+
+/* Living city camera and resident HUD */
+.app-shell .observation-map {position:relative;overflow:hidden;border-radius:16px;background:#263c32;}
+.app-shell .observation-viewport {box-shadow:inset 0 0 32px #172b2255;}
+.app-shell .observation-canvas .building-tile {filter:drop-shadow(4px 7px 0 #243b3440);}
+.app-shell .observation-canvas .map-resident .resident-avatar {filter:drop-shadow(2px 4px 0 #243b3455);}
+.app-shell .observation-canvas .map-resident.followed .resident-avatar {outline:2px solid #ffe3a0;outline-offset:3px;border-radius:6px;}
+.live-resident-hud {display:flex;align-items:center;gap:12px;padding:12px;color:#fff5dd;background:#263c32;}
+.live-resident-hud > div {flex:1;min-width:0;}
+.live-resident-hud strong,.live-resident-hud small {display:block;}
+.live-resident-hud small {font-size:12px;color:#c9dbc1;}
+.live-resident-hud p {font-size:14px;margin:4px 0;}
+.app-shell .live-resident-hud button {min-height:44px;flex-shrink:0;}
