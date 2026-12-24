@@ -51,14 +51,14 @@ export default function MonsterBook({ world, selected }) {
           </small>
         )}
       </h3>
-      <p>주민마다 종류별 최초 승리에만 XP를 얻어요.</p>
+      <p>주민마다 종류별 최초 승리에만 XP를 얻어요.</p><small>Icons made by Lorc · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a></small>
       <div className="monster-grid">
         {MONSTERS.map((monster) => (
           <details key={monster.id}>
             <summary>
               <MonsterSprite monster={monster} />
               <span>
-                {monster.name}
+                {monster.boss && <img src={import.meta.env.BASE_URL+'icons/game/dragon-head.svg'} alt="보스" width="20" height="20"/>}{monster.name}
                 <small>
                   {status(monster)}
                   {player && defeated(world, player.id, monster.id) ? ' · 처치함' : ''}
@@ -66,7 +66,7 @@ export default function MonsterBook({ world, selected }) {
               </span>
             </summary>
             <p>
-              HP {monster.hp} · 공격 {monster.attack} · 방어 {monster.defense}
+              <img src={import.meta.env.BASE_URL+'icons/game/heart-bottle.svg'} alt="" width="20" height="20"/> HP {monster.hp} · <img src={import.meta.env.BASE_URL+'icons/game/broadsword.svg'} alt="" width="20" height="20"/> 공격 {monster.attack} · 방어 {monster.defense}
             </p>
             <p>최초 처치 {monster.level}XP · 재처치 0XP</p>
             <p>
