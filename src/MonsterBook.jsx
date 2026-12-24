@@ -44,7 +44,7 @@ export default function MonsterBook({ world, selected }) {
   return (
     <section className="monster-book">
       <h3>
-        몬스터 도감{' '}
+        <img src={import.meta.env.BASE_URL+'icons/swords.svg'} alt="" width="24" height="24" style={{verticalAlign:'middle',marginRight:8}}/>몬스터 도감{' '}
         {player && (
           <small>
             {known}/{MONSTERS.length}종 처치
