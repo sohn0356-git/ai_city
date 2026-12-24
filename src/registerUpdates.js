@@ -3,7 +3,7 @@ export function registerUpdates() {
   const register = async () => {
     try {
       const base = import.meta.env.BASE_URL;
-      const registration = await navigator.serviceWorker.register(`${base}sw.js`, { scope: base });
+      const registration = await navigator.serviceWorker.register(`${base}sw.js`, { scope: base, updateViaCache: 'none' });
       const announce = () => {
         if (registration.waiting)
           window.dispatchEvent(new CustomEvent('city-update', { detail: registration.waiting }));
@@ -15,10 +15,12 @@ export function registerUpdates() {
           if (installing.state === 'installed' && navigator.serviceWorker.controller) announce();
         });
       });
-      const timer = setInterval(() => {
-        if (!document.hidden) registration.update().catch(() => {});
-      }, 5 * 60000);
-      window.addEventListener('pagehide', () => clearInterval(timer), { once: true });
+      const check = () => { if (!document.hidden) registration.update().then(announce).catch(() => {}); };
+      check();
+      const timer = setInterval(check, 30000);
+      document.addEventListener('visibilitychange', check);
+      window.addEventListener('focus', check);
+      window.addEventListener('pageshow', check);
     } catch (error) {
       console.error('PWA registration failed', error);
     }
