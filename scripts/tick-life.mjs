@@ -3,7 +3,9 @@ import { fileURLToPath } from 'node:url';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import { createLife, advanceLife, validateLife } from '../src/simulation/engine.mjs';
 import { migrateSurvival } from '../src/simulation/survival.mjs';
-import { archiveDay, compactReplay } from '../src/simulation/replay.mjs';
+import { readLifeSnapshot, writeLifeSnapshot, snapshotPath } from './life-snapshot.mjs';
+import { shardArchiveLedger } from './archive-ledger.mjs';
+import { archiveRange, compactReplay } from '../src/simulation/replay.mjs';
 
 const readJSON = async (path) => JSON.parse(await readFile(path, 'utf8'));
 async function atomicJSON(path, value) {
@@ -25,7 +27,7 @@ export async function tickLife({
   }
   let state;
   try {
-    state = await readJSON(root + '/life.json');
+    state = await readLifeSnapshot(root);
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
     state = createLife(world, { at: now, roster });
@@ -38,10 +40,17 @@ export async function tickLife({
   if (!state.survival && result.reached)
     migrateSurvival(state, { at: Date.parse(state.updatedAt), roster });
   validateLife(state);
-  const days = new Set(
-    state.logs.filter((r) => Date.parse(r.endsAt) > before).map((r) => r.endsAt.slice(0, 10)),
-  );
-  days.add(state.updatedAt.slice(0, 10));
+  // Continue at the last authoritative timestamp. Hourly parts bound the
+  // amount of history read per tick; legacy daily archives are never rewritten.
+  const end = Date.parse(state.updatedAt);
+  const hour = 3600000;
+  const ranges = [];
+  for (let from = before; from < end;) {
+    const bucket = Math.floor(from / hour) * hour;
+    const to = Math.min(end, bucket + hour);
+    ranges.push({ from, to, bucket });
+    from = to;
+  }
   await mkdir(root + '/life/history', { recursive: true });
   let index;
   try {
@@ -50,10 +59,14 @@ export async function tickLife({
     if (error.code !== 'ENOENT') throw error;
     index = { schemaVersion: 1, days: [] };
   }
-  for (const day of [...days].sort()) {
-    const path = root + '/life/history/' + day + '.json.gz';
-    const fresh = archiveDay(state, day);
-    if (!fresh) continue;
+  const ledgerChunks = ranges.length ? await shardArchiveLedger(root, state.ledger) : null;
+  for (const { from, to, bucket } of ranges) {
+    const stamp = new Date(bucket).toISOString().slice(0, 13);
+    const day = stamp.slice(0, 10);
+    const relative = 'life/history/' + stamp + '.json.gz';
+    const path = root + '/' + relative;
+    const fresh = archiveRange(state, from, to);
+    if (!fresh) throw Error('Missing replay checkpoint for ' + stamp);
     let saved;
     try {
       saved = JSON.parse(gunzipSync(await readFile(path)).toString('utf8'));
@@ -65,30 +78,33 @@ export async function tickLife({
       fresh.replayStartsAt = saved.replayStartsAt;
       fresh.replayActors = saved.replayActors;
       fresh.replayResources = saved.replayResources;
-      fresh.logs = [...new Map([...saved.logs, ...fresh.logs].map((r) => [r.id, r])).values()].sort(
+      fresh.logs = [...new Map([...fresh.logs, ...saved.logs].map((r) => [r.id, r])).values()].sort(
         (a, b) =>
           Date.parse(a.endsAt) - Date.parse(b.endsAt) ||
           (a.order || 0) - (b.order || 0) ||
           a.id.localeCompare(b.id),
       );
     }
-    await writeFile(path + '.tmp', gzipSync(JSON.stringify(fresh), { level: 9 }));
+    const { ledger, ...archive } = fresh;
+    await writeFile(path + '.tmp', gzipSync(JSON.stringify({ ...archive, ledgerChunks }), { level: 6 }));
     await rename(path + '.tmp', path);
     const entry = {
       day,
-      path: 'life/history/' + day + '.json.gz',
+      path: relative,
       encoding: 'gzip',
       startsAt: fresh.replayStartsAt,
       endsAt: fresh.updatedAt,
       actions: fresh.logs.length,
     };
-    index.days = [...index.days.filter((d) => d.day !== day), entry].sort((a, b) =>
-      b.day.localeCompare(a.day),
+    index.days = [...index.days.filter((d) => d.path !== relative), entry].sort((a, b) =>
+      b.endsAt.localeCompare(a.endsAt) || b.startsAt.localeCompare(a.startsAt),
     );
   }
   compactReplay(state, { maxLogs: 1200 });
+  // The original life.json is kept unchanged as a pre-migration backup.
+  await writeLifeSnapshot(root, state);
+  index.snapshot = { path: snapshotPath, encoding: 'gzip', updatedAt: state.updatedAt };
   await atomicJSON(root + '/life/index.json', index);
-  await atomicJSON(root + '/life.json', state);
   return {
     ...result,
     completed: state.completed,

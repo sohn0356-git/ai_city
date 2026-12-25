@@ -43,6 +43,8 @@ export default function LifeTimeline({ life, playback, history, selected, onReco
             {playback.replay
               ? formatDate(new Date(playback.time).toISOString())
               : '마지막 저장 ' + formatDate(life.updatedAt)}
+            {!playback.replay && Date.now() - Date.parse(life.updatedAt) > 10 * 60000
+              ? ' · 저장 지연 · 갱신 대기' : ''}
           </small>
         </div>
         <button onClick={playback.live} aria-pressed={!playback.replay}>
@@ -77,14 +79,14 @@ export default function LifeTimeline({ life, playback, history, selected, onReco
             value={
               history.find(
                 (h) => playback.state?.replayStartsAt === h.startsAt && playback.state !== life,
-              )?.day || ''
+              )?.path || ''
             }
-            onChange={(e) => playback.archive(history.find((h) => h.day === e.target.value))}
+            onChange={(e) => playback.archive(history.find((h) => h.path === e.target.value))}
           >
             <option value="">최근 일상</option>
             {history.map((h) => (
-              <option key={h.day} value={h.day}>
-                {h.day} 기록
+              <option key={h.path} value={h.path}>
+                {h.day} {h.path.includes('T') ? formatTime(h.startsAt) + '–' + formatTime(h.endsAt) : ''} 기록
               </option>
             ))}
           </select>

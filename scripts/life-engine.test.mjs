@@ -187,13 +187,38 @@ test('the worker preserves source world and continues appending the archive afte
   const root = await mkdtemp(join(tmpdir(), 'ai-city-life-'));
   await writeFile(join(root, 'world.json'), JSON.stringify(base));
   await tickLife({ now: start, root });
+  const legacy = join(root, 'life/history/2026-11-18.json.gz');
+  // A legacy archive may exceed V8's string limit; it must be kept byte-for-byte.
+  const legacyBytes = Buffer.from('legacy archive sentinel');
+  await writeFile(legacy, legacyBytes);
+  const initialIndex = JSON.parse(await readFile(join(root, 'life/index.json'), 'utf8'));
+  initialIndex.days.push({ day: '2026-11-18', path: 'life/history/2026-11-18.json.gz',
+    encoding: 'gzip', startsAt: new Date(start - 60000).toISOString(),
+    endsAt: new Date(start).toISOString(), actions: 1 });
+  await writeFile(join(root, 'life/index.json'), JSON.stringify(initialIndex));
   for (let hour = 6; hour <= 18; hour += 6) await tickLife({ now: start + hour * 3600000, root });
-  const saved = JSON.parse(
-    gunzipSync(await readFile(join(root, 'life/history/2026-11-18.json.gz'))).toString('utf8'),
+  const index = JSON.parse(await readFile(join(root, 'life/index.json'), 'utf8'));
+  assert.deepEqual(await readFile(legacy), legacyBytes);
+  assert(index.days.some((entry) => entry.path.endsWith('2026-11-18.json.gz')));
+  const archives = await Promise.all(index.days.filter(entry => entry.path.includes('T')).map(async (entry) =>
+    JSON.parse(gunzipSync(await readFile(join(root, entry.path))).toString('utf8')),
+  ));
+  const { readArchiveResponse, readGzipJSON } = await import('../src/simulation/archive-client.mjs');
+  const { readLifeSnapshot } = await import('./life-snapshot.mjs');
+  const latest = await readLifeSnapshot(root);
+  assert.equal(index.snapshot.updatedAt, latest.updatedAt);
+  const restored = await readArchiveResponse(
+    new Response(await readFile(join(root, index.days.find(e => e.path.includes('T')).path))),
+    async (path) => readGzipJSON(new Response(await readFile(join(root, path)))),
   );
-  const latest = JSON.parse(await readFile(join(root, 'life.json'), 'utf8'));
-  assert.equal(saved.updatedAt, latest.updatedAt);
-  assert(saved.logs.length > latest.logs.length);
+  assert.deepEqual(restored.ledger, latest.ledger);
+  assert.equal(restored.logs.length, archives[0].logs.length);
+  assert.equal(archives[0].updatedAt, latest.updatedAt);
+  const ids = archives.flatMap((archive) => archive.logs.map((log) => log.id));
+  assert(ids.length > latest.logs.length);
+  assert.equal(new Set(ids).size, ids.length);
+  for (let i = 1; i < archives.length; i++)
+    assert.equal(archives[i].updatedAt, archives[i - 1].replayStartsAt);
   assert.equal(
     JSON.stringify(JSON.parse(await readFile(join(root, 'world.json'), 'utf8'))),
     JSON.stringify(base),
@@ -241,4 +266,51 @@ test('historical HP follows stored battle turns without recalculating combat', (
     player = result.players.find((p) => p.id === log.actorId);
   const index = Math.floor(0.5 * (log.combat.turns.length + 1));
   assert.equal(player.hp, index === 0 ? log.before.hp : log.combat.turns[index - 1].hp);
+});
+
+test('compressed current snapshot round-trips exactly and never falls back after corruption', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'ai-city-compressed-'));
+  const { readLifeSnapshot, writeLifeSnapshot, snapshotPath } = await import('./life-snapshot.mjs');
+  const state = make();
+  const legacy = JSON.stringify(state);
+  await writeFile(join(root, 'life.json'), legacy);
+  assert.deepEqual(await readLifeSnapshot(root), JSON.parse(legacy));
+  advanceLife(state, start + 600000);
+  await writeLifeSnapshot(root, state);
+  assert.deepEqual(await readLifeSnapshot(root), JSON.parse(JSON.stringify(state)));
+  assert.equal(await readFile(join(root, 'life.json'), 'utf8'), legacy);
+  await writeFile(join(root, snapshotPath), 'corrupted');
+  await assert.rejects(readLifeSnapshot(root));
+});
+
+test('a slow decoded archive cannot overwrite newer playback or Live', async () => {
+  const { createArchiveSelection } = await import('../src/simulation/archive-client.mjs');
+  const loader = createArchiveSelection();
+  let view = 'live', loading = false, error = false;
+  const callbacks = {
+    onStart: () => { loading = true; error = false; },
+    onValue: value => { view = value.id; },
+    onError: () => { error = true; },
+    onFinish: () => { loading = false; },
+  };
+  const deferred = () => {
+    let resolve, reject;
+    const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+    return { promise, resolve, reject };
+  };
+  const a = deferred(), b = deferred();
+  const first = loader.load(() => a.promise, callbacks);
+  const second = loader.load(() => b.promise, callbacks);
+  b.resolve({ id: 'B', replayActors: [], logs: [] });
+  await second;
+  a.resolve({ id: 'A', replayActors: [], logs: [] });
+  await first;
+  assert.deepEqual({ view, loading, error }, { view: 'B', loading: false, error: false });
+  const c = deferred();
+  const third = loader.load(() => c.promise, callbacks);
+  loader.cancel();
+  view = 'live'; loading = false;
+  c.reject(Error('late decoding error'));
+  await third;
+  assert.deepEqual({ view, loading, error }, { view: 'live', loading: false, error: false });
 });

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { readGzipJSON } from '../simulation/archive-client.mjs';
 export default function useLife(enabled) {
   const [life, setLife] = useState(null),
     [history, setHistory] = useState([]),
@@ -11,13 +12,22 @@ export default function useLife(enabled) {
     const refresh = async () => {
       if (controller) return;
       controller = new AbortController();
-      const timeout = setTimeout(() => controller?.abort(), 15000);
+      const timeout = setTimeout(() => controller?.abort(), 60000);
       try {
-        const response = await fetch(`${import.meta.env.BASE_URL}life.json`, {
+        const indexResponse = await fetch(`${import.meta.env.BASE_URL}life/index.json`, {
           cache: 'no-store',
           signal: controller.signal,
         });
-        if (response.status === 404) {
+        if (!indexResponse.ok && indexResponse.status !== 404) throw Error('Life index unavailable');
+        const index = indexResponse.ok ? await indexResponse.json() : {};
+        const snapshot = index.snapshot;
+        if (snapshot && (snapshot.path !== 'life/current.json.gz' || snapshot.encoding !== 'gzip'))
+          throw Error('Invalid life snapshot reference');
+        const response = await fetch(import.meta.env.BASE_URL + (snapshot?.path || 'life.json'), {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
+        if (response.status === 404 && !snapshot) {
           if (alive) {
             setLife(null);
             setError('');
@@ -25,32 +35,26 @@ export default function useLife(enabled) {
           return;
         }
         if (!response.ok) throw Error('Life unavailable');
-        const value = await response.json();
+        const value = snapshot ? await readGzipJSON(response) : await response.json();
         if (
           value.schemaVersion !== 1 ||
           !Array.isArray(value.actors) ||
           value.actors.length > 100 ||
           !Array.isArray(value.logs) ||
           !value.replayActors ||
-          !Number.isFinite(Date.parse(value.updatedAt))
+          !Number.isFinite(Date.parse(value.updatedAt)) ||
+          (snapshot && snapshot.updatedAt !== value.updatedAt)
         )
           throw Error('Invalid life snapshot');
         if (alive) {
           setLife((current) =>
-            current?.revision === value.revision && current?.updatedAt === value.updatedAt
+            current && Date.parse(current.updatedAt) >= Date.parse(value.updatedAt)
               ? current
               : value,
           );
           setError('');
         }
-        const index = await fetch(`${import.meta.env.BASE_URL}life/index.json`, {
-          cache: 'no-store',
-          signal: controller.signal,
-        });
-        if (index.ok) {
-          const value = await index.json();
-          if (alive) setHistory(value.days || []);
-        }
+        if (alive) setHistory(index.days || []);
       } catch {
         if (alive) setError('자율 세계의 최신 저장 기록을 가져오지 못했어요.');
       } finally {

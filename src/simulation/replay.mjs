@@ -311,12 +311,12 @@ export function lifeWorld(base, state, at, { replay = false } = {}) {
   return combined;
 }
 export function archiveDay(state, day) {
-  const begin = Math.max(
-    time(state.startedAt),
-    time(state.replayStartsAt),
-    Date.parse(day + 'T00:00:00Z'),
-  );
-  const end = Math.min(time(state.updatedAt), Date.parse(day + 'T00:00:00Z') + 86400000 - 1);
+  const begin = Date.parse(day + 'T00:00:00Z');
+  return archiveRange(state, begin, begin + 86400000 - 1);
+}
+export function archiveRange(state, from, to) {
+  const begin = Math.max(time(state.startedAt), time(state.replayStartsAt), from);
+  const end = Math.min(time(state.updatedAt), to);
   if (end < begin) return null;
   const first = replayLife(state, begin),
     last = replayLife(state, end);

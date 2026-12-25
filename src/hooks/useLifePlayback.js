@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { readArchiveResponse } from '../simulation/archive-client.mjs';
+import { readArchiveResponse, readGzipJSON, createArchiveSelection } from '../simulation/archive-client.mjs';
 export default function useLifePlayback(life, clock) {
   const [source, setSource] = useState(null),
     [cursor, setCursor] = useState(null),
@@ -9,6 +9,7 @@ export default function useLifePlayback(life, clock) {
     [error, setError] = useState('');
   const request = useRef(null),
     last = useRef(clock);
+  if (!request.current) request.current = createArchiveSelection();
   const state = source || life;
   const begin = state ? Date.parse(state.replayStartsAt) : 0,
     end = state ? Date.parse(state.updatedAt) : 0;
@@ -20,7 +21,7 @@ export default function useLifePlayback(life, clock) {
     setCursor(next);
     if (next >= end) setPlaying(false);
   }, [clock, playing, cursor, speed, end, state]);
-  useEffect(() => () => request.current?.abort(), []);
+  useEffect(() => () => request.current.cancel(), []);
   const seek = useCallback(
     (at) => {
       if (!state) return;
@@ -37,7 +38,7 @@ export default function useLifePlayback(life, clock) {
     setPlaying(true);
   }
   function live() {
-    request.current?.abort();
+    request.current.cancel();
     setSource(null);
     setCursor(null);
     setPlaying(false);
@@ -49,30 +50,26 @@ export default function useLifePlayback(life, clock) {
       live();
       return;
     }
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
-    setLoading(true);
-    setPlaying(false);
-    setError('');
-    const timeout = setTimeout(() => controller.abort('timeout'), 15000);
-    try {
+    await request.current.load(async (signal) => {
       const response = await fetch(import.meta.env.BASE_URL + entry.path, {
         cache: 'no-store',
-        signal: controller.signal,
+        signal,
       });
       if (!response.ok) throw Error('Archive unavailable');
-      const value = await readArchiveResponse(response);
-      if (!value.replayActors || !Array.isArray(value.logs)) throw Error('Invalid archive');
-      setSource(value);
-      setCursor(Date.parse(value.replayStartsAt));
-    } catch (error) {
-      if (!controller.signal.aborted || controller.signal.reason === 'timeout')
-        setError('이 날짜의 일상을 불러오지 못했어요.');
-    } finally {
-      clearTimeout(timeout);
-      if (!controller.signal.aborted || controller.signal.reason === 'timeout') setLoading(false);
-    }
+      return readArchiveResponse(response, async (path) => {
+        const chunk = await fetch(import.meta.env.BASE_URL + path, { signal });
+        if (!chunk.ok) throw Error('Archive ledger unavailable');
+        return readGzipJSON(chunk);
+      });
+    }, {
+      onStart: () => { setLoading(true); setPlaying(false); setError(''); },
+      onValue: (value) => {
+        setSource(value);
+        setCursor(Date.parse(value.replayStartsAt));
+      },
+      onError: () => setError('이 날짜의 일상을 불러오지 못했어요.'),
+      onFinish: () => setLoading(false),
+    });
   }
   return {
     state,
