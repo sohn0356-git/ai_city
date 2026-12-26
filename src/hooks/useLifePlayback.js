@@ -67,7 +67,9 @@ export default function useLifePlayback(life, clock) {
         setSource(value);
         setCursor(Date.parse(value.replayStartsAt));
       },
-      onError: () => setError('이 날짜의 일상을 불러오지 못했어요.'),
+      onError: (error) => setError(error?.message === 'Archive too large for safe replay'
+        ? '이 날짜의 기록은 보존되어 있지만 너무 커서 기기에서 안전하게 재생할 수 없어요.'
+        : '이 날짜의 일상을 불러오지 못했어요.'),
       onFinish: () => setLoading(false),
     });
   }

@@ -5,6 +5,7 @@ import { createLife, advanceLife, validateLife } from '../src/simulation/engine.
 import { migrateSurvival } from '../src/simulation/survival.mjs';
 import { readLifeSnapshot, writeLifeSnapshot, snapshotPath } from './life-snapshot.mjs';
 import { shardArchiveLedger } from './archive-ledger.mjs';
+import { packArchiveFields, unpackArchiveFields } from '../src/simulation/archive-fields.mjs';
 import { archiveRange, compactReplay } from '../src/simulation/replay.mjs';
 
 const readJSON = async (path) => JSON.parse(await readFile(path, 'utf8'));
@@ -69,7 +70,7 @@ export async function tickLife({
     if (!fresh) throw Error('Missing replay checkpoint for ' + stamp);
     let saved;
     try {
-      saved = JSON.parse(gunzipSync(await readFile(path)).toString('utf8'));
+      saved = unpackArchiveFields(JSON.parse(gunzipSync(await readFile(path)).toString('utf8')));
     } catch (error) {
       if (error.code !== 'ENOENT') throw error;
     }
@@ -86,7 +87,7 @@ export async function tickLife({
       );
     }
     const { ledger, ...archive } = fresh;
-    await writeFile(path + '.tmp', gzipSync(JSON.stringify({ ...archive, ledgerChunks }), { level: 6 }));
+    await writeFile(path + '.tmp', gzipSync(JSON.stringify(packArchiveFields({ ...archive, ledgerChunks })), { level: 6 }));
     await rename(path + '.tmp', path);
     const entry = {
       day,

@@ -196,12 +196,20 @@ test('the worker preserves source world and continues appending the archive afte
     encoding: 'gzip', startsAt: new Date(start - 60000).toISOString(),
     endsAt: new Date(start).toISOString(), actions: 1 });
   await writeFile(join(root, 'life/index.json'), JSON.stringify(initialIndex));
+  const { unpackArchiveFields } = await import('../src/simulation/archive-fields.mjs');
+  const { gzipSync } = await import('node:zlib');
+  await tickLife({ now: start + 10 * MINUTE, root });
+  // Convert only the test fixture to the previous plain hourly format.
+  const partialIndex = JSON.parse(await readFile(join(root, 'life/index.json'), 'utf8'));
+  const partialPath = join(root, partialIndex.days.find(e => e.path.includes('T')).path);
+  const partial = unpackArchiveFields(JSON.parse(gunzipSync(await readFile(partialPath))));
+  await writeFile(partialPath, gzipSync(JSON.stringify(partial)));
   for (let hour = 6; hour <= 18; hour += 6) await tickLife({ now: start + hour * 3600000, root });
   const index = JSON.parse(await readFile(join(root, 'life/index.json'), 'utf8'));
   assert.deepEqual(await readFile(legacy), legacyBytes);
   assert(index.days.some((entry) => entry.path.endsWith('2026-11-18.json.gz')));
   const archives = await Promise.all(index.days.filter(entry => entry.path.includes('T')).map(async (entry) =>
-    JSON.parse(gunzipSync(await readFile(join(root, entry.path))).toString('utf8')),
+    unpackArchiveFields(JSON.parse(gunzipSync(await readFile(join(root, entry.path))).toString('utf8'))),
   ));
   const { readArchiveResponse, readGzipJSON } = await import('../src/simulation/archive-client.mjs');
   const { readLifeSnapshot } = await import('./life-snapshot.mjs');
@@ -217,6 +225,7 @@ test('the worker preserves source world and continues appending the archive afte
   const ids = archives.flatMap((archive) => archive.logs.map((log) => log.id));
   assert(ids.length > latest.logs.length);
   assert.equal(new Set(ids).size, ids.length);
+  assert(partial.logs.every(log => ids.includes(log.id)));
   for (let i = 1; i < archives.length; i++)
     assert.equal(archives[i].updatedAt, archives[i - 1].replayStartsAt);
   assert.equal(
@@ -313,4 +322,39 @@ test('a slow decoded archive cannot overwrite newer playback or Live', async () 
   c.reject(Error('late decoding error'));
   await third;
   assert.deepEqual({ view, loading, error }, { view: 'live', loading: false, error: false });
+});
+
+test('hourly resident field dictionary is lossless, isolated and backward compatible', async () => {
+  const { gzipSync } = await import('node:zlib');
+  const { packArchiveFields, unpackArchiveFields } = await import('../src/simulation/archive-fields.mjs');
+  const { readArchiveResponse } = await import('../src/simulation/archive-client.mjs');
+  const state = make();
+  advanceLife(state, start + MINUTE);
+  const original = JSON.parse(JSON.stringify(state));
+  const packed = packArchiveFields(original);
+  assert.equal(packed.archiveEncoding, 'resident-fields-v1');
+  assert.deepEqual(unpackArchiveFields(JSON.parse(JSON.stringify(packed))), original);
+  assert.deepEqual(await readArchiveResponse(new Response(gzipSync(JSON.stringify(packed)))), original);
+  assert.equal(unpackArchiveFields(original), original);
+  const shared = { relationships: { friend: 8 }, skills: [], memory: ['one'] };
+  const repeated = { logs: Array.from({length: 100}, (_, i) => ({id: i, ...shared, text: 'x'.repeat(1000) + i})) };
+  const restored = unpackArchiveFields(JSON.parse(JSON.stringify(packArchiveFields(repeated))));
+  assert.deepEqual(restored, repeated);
+  restored.logs[0].relationships.friend = 0;
+  assert.equal(restored.logs[1].relationships.friend, 8);
+  const conflict = { logs: [{ relationships: shared.relationships, other: { $residentField: 0 } }] };
+  assert.equal(packArchiveFields(conflict), conflict);
+  assert.throws(() => unpackArchiveFields({archiveEncoding: 'resident-fields-v1', dictionary: [], archive: {$residentField: 1}}));
+  assert.throws(() => unpackArchiveFields({archiveEncoding: 'future', dictionary: [], archive: {}}));
+});
+
+
+test('bounded replay decode rejects oversized raw and gzip data before JSON parse', async () => {
+  const { gzipSync } = await import('node:zlib');
+  const { readGzipJSON } = await import('../src/simulation/archive-client.mjs');
+  const json = JSON.stringify({text: '한'.repeat(5000)});
+  for (const data of [json, gzipSync(json)]) {
+    await assert.rejects(readGzipJSON(new Response(data), {maxBytes: 1024}), /Archive too large/);
+    assert.deepEqual(await readGzipJSON(new Response(data), {maxBytes: 20000}), JSON.parse(json));
+  }
 });

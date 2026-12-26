@@ -1,17 +1,39 @@
-export async function readGzipJSON(response) {
+import { unpackArchiveFields } from './archive-fields.mjs';
+
+export async function readGzipJSON(response, { maxBytes = Infinity } = {}) {
   // Some hosts set Content-Encoding and browsers already decompress .json.gz files.
   const bytes = new Uint8Array(await response.arrayBuffer());
-  const text =
-    bytes[0] === 0x1f && bytes[1] === 0x8b
-      ? await new Response(
-          new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')),
-        ).text()
-      : new TextDecoder().decode(bytes);
+  let text;
+  if (bytes[0] === 0x1f && bytes[1] === 0x8b) {
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const reader = stream.getReader(), decoder = new TextDecoder();
+    const parts = [];
+    let total = 0;
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > maxBytes) throw Error('Archive too large for safe replay');
+        parts.push(decoder.decode(value, { stream: true }));
+      }
+      parts.push(decoder.decode());
+      text = parts.join('');
+    } catch (error) {
+      await reader.cancel().catch(() => {});
+      throw error;
+    } finally {
+      reader.releaseLock();
+    }
+  } else {
+    if (bytes.byteLength > maxBytes) throw Error('Archive too large for safe replay');
+    text = new TextDecoder().decode(bytes);
+  }
   return JSON.parse(text);
 }
 
 export async function readArchiveResponse(response, loadChunk) {
-  const value = await readGzipJSON(response);
+  const value = unpackArchiveFields(await readGzipJSON(response, { maxBytes: 64 * 1024 * 1024 }));
   if (
     value.schemaVersion !== 1 ||
     !Array.isArray(value.logs) ||
@@ -73,9 +95,9 @@ export function createArchiveSelection() {
         if (controller.signal.aborted) throw Error('Archive request cancelled');
         if (!value.replayActors || !Array.isArray(value.logs)) throw Error('Invalid archive');
         onValue(value);
-      } catch {
+      } catch (error) {
         if (current === controller && (!controller.signal.aborted || controller.signal.reason === 'timeout'))
-          onError();
+          onError(error);
       } finally {
         clearTimeout(timeout);
         if (current === controller) {
