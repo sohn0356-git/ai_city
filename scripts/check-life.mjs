@@ -1,8 +1,9 @@
 import { readdir, stat } from 'node:fs/promises';
 import { readLifeSnapshot } from './life-snapshot.mjs';
 import { validateLife } from '../src/simulation/engine.mjs';
+const root = process.argv[2] || 'public';
 try {
-  const life = await readLifeSnapshot('public');
+  const life = await readLifeSnapshot(root);
   validateLife(life);
   console.log(
     `Living world valid: ${life.actors.length} residents, ${life.completed} completed actions`,
@@ -27,6 +28,6 @@ async function publicBytes(dir) {
   }
   return size;
 }
-const bytes = await publicBytes('public');
+const bytes = await publicBytes(root);
 console.log('Public data size: ' + Math.round(bytes / 1_000_000) + ' MB');
 if (bytes >= 900_000_000) throw Error('Public data approaching GitHub Pages 1 GB limit; retain history and optimize before advancing');

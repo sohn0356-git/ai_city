@@ -8,6 +8,7 @@ on:
     paths:
       - 'src/simulation/**'
       - 'scripts/tick-life.mjs'
+      - 'scripts/catchup-life.mjs'
       - '.github/workflows/autonomous.yml'
 permissions:
   contents: read
@@ -34,7 +35,7 @@ jobs:
       - name: Verify engine and legacy world
         run: npm test
       - name: Advance persisted actions
-        run: npm run world:tick
+        run: npm run world:catchup
       - name: Validate new state
         run: node scripts/check-life.mjs
       - name: Save performed action history

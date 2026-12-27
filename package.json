@@ -8,7 +8,8 @@
     "build": "node scripts/check-tiles.mjs && node scripts/check-env.mjs && node scripts/validate-world.mjs && node scripts/check-life.mjs && vite build && node scripts/build-sw.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test scripts/*.test.mjs",
-    "world:tick": "node scripts/tick-life.mjs"
+    "world:tick": "node scripts/tick-life.mjs",
+    "world:catchup": "node scripts/catchup-life.mjs"
   },
   "dependencies": {
     "firebase": "13.1.0",

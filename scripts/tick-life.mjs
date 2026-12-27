@@ -111,9 +111,13 @@ export async function tickLife({
     completed: state.completed,
     actors: state.actors.length,
     backlog: Date.parse(state.updatedAt) < now,
+    advancedMs: end - before,
     startedAt: state.startedAt,
   };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  console.log(JSON.stringify(await tickLife()));
+  const [target, root] = process.argv.slice(2);
+  const now = target === undefined ? Date.now() : Number(target);
+  if (!Number.isSafeInteger(now) || now < 0) throw Error('Invalid worker target time');
+  console.log(JSON.stringify(await tickLife({ now, ...(root ? { root } : {}) })));
 }
