@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "node scripts/check-tiles.mjs && node scripts/check-env.mjs && node scripts/validate-world.mjs && node scripts/check-life.mjs && vite build && node scripts/build-sw.mjs",
+    "build": "node scripts/check-tiles.mjs && node scripts/check-env.mjs && node scripts/validate-world.mjs && node scripts/check-life.mjs && vite build && node scripts/public-summary.mjs && node scripts/build-sw.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test scripts/*.test.mjs",
     "world:tick": "node scripts/tick-life.mjs",

@@ -23,6 +23,8 @@ VITE_FIREBASE_APP_ID
 
 배포 주소: https://sohn0356-git.github.io/ai_city/
 
+공개 도시 기록(chronicle.html)은 배포 빌드에서 생성한 약 200바이트의 집계 JSON을 읽습니다. 최신 life/index.json의 저장 시각과 일치할 때만 주민 수·완료 행동·활동별 인원 집계를 보여 주며, 지연 표시와 기존 10월의 역사적 기록은 분리합니다. 개인 계정과 주민의 상세 정보는 집계로 내보내지 않습니다.
+
 ## 로컬 개발
 
 Node.js 22.12 이상을 사용합니다.
