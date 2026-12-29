@@ -67,8 +67,12 @@ export function compactReplay(state, { maxLogs = 1500 } = {}) {
   state.replayStartsAt = new Date(cutoff).toISOString();
   state.logs = state.logs.filter((r) => time(r.endsAt) > cutoff);
 }
-export function projectLife(state, now, { horizonMs = 10 * 60000 } = {}) {
-  const target = Math.max(time(state.updatedAt), Math.min(now, time(state.updatedAt) + horizonMs));
+export const LIVE_PROJECTION_HORIZON_MS = 10 * 60000;
+export function liveProjectionTarget(state, now, horizonMs = LIVE_PROJECTION_HORIZON_MS) {
+  return Math.max(time(state.updatedAt), Math.min(now, time(state.updatedAt) + horizonMs));
+}
+export function projectLife(state, now, { horizonMs = LIVE_PROJECTION_HORIZON_MS } = {}) {
+  const target = liveProjectionTarget(state, now, horizonMs);
   const projected = copy({ ...state, logs: [], replayActors: [], replayResources: {} });
   const status = advanceLife(projected, target, { maxActions: 2000 });
   return {

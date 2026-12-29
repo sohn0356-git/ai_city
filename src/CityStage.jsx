@@ -49,13 +49,22 @@ export default function CityStage({
   const scale = zoom === 'fit' ? Math.min(width / WIDTH, fitHeight / HEIGHT) : Number(zoom);
   const followed = residents.find((r) => r.player.id === selected);
   useEffect(() => {
+    if (selected) setZoom(current => current === 'fit' ? '1' : current);
+  }, [selected]);
+  useEffect(() => {
     const node = viewport.current;
     if (!node || !followed || zoom === 'fit') return;
     const left = (followed.x / 100) * WIDTH * scale - node.clientWidth / 2;
     const top = (followed.y / 100) * HEIGHT * scale - node.clientHeight / 2;
-    node.scrollTo({ left, top, behavior: 'smooth' });
+    node.scrollTo({ left, top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }, [selected, followed?.x, followed?.y, scale, zoom]);
-  const present = (id) => residents.filter((r) => r.placeId === id).length;
+  const occupancy = useMemo(() => {
+    const counts = new Map();
+    for (const resident of residents)
+      counts.set(resident.placeId, (counts.get(resident.placeId) || 0) + 1);
+    return counts;
+  }, [residents]);
+  const present = (id) => occupancy.get(id) || 0;
   const opacity = (r) =>
     (selected && r.player.id !== selected) || (building !== 'all' && r.placeId !== building)
       ? 0.3

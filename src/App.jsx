@@ -4,7 +4,8 @@ import useWorld from './hooks/useWorld';
 import useClock from './hooks/useClock';
 import useLife from './hooks/useLife';
 import useLifePlayback from './hooks/useLifePlayback';
-import { lifeWorld, projectLife } from './simulation/replay.mjs';
+import { liveProjectionTarget, LIVE_PROJECTION_HORIZON_MS } from './simulation/replay.mjs';
+import { createObservationFrameSelector } from './simulation/observation-frame.mjs';
 import LifeTimeline from './ui/LifeTimeline';
 import useAppUpdates from './hooks/useAppUpdates';
 import { layoutWorld } from './mapLayout.mjs';
@@ -28,23 +29,16 @@ export default function App() {
   const now = useClock(Boolean(session.user));
   const lifeData = useLife(Boolean(session.user));
   const playback = useLifePlayback(lifeData.life, now);
-  const frame = useMemo(() => {
-    if (!baseWorld || !lifeData.life) return null;
-    if (playback.replay)
-      return {
-        world: lifeWorld(baseWorld, playback.state, playback.time, { replay: true }),
-        at: playback.time,
-      };
-    const preview = projectLife(lifeData.life, now);
-    const snapshot = { ...preview.state, logs: lifeData.life.logs };
-    return {
-      ...preview,
-      world: {
-        ...lifeWorld(baseWorld, snapshot, preview.at),
-        lastUpdated: lifeData.life.updatedAt,
-      },
-    };
-  }, [baseWorld, lifeData.life, playback.replay, playback.state, playback.time, now]);
+  const frameSelector = useMemo(() => createObservationFrameSelector(), []);
+  const frameSource = playback.replay ? playback.state : lifeData.life;
+  const frameAt = playback.replay
+    ? playback.time
+    : frameSource ? liveProjectionTarget(frameSource, now) : null;
+  // The wall clock still drives the status, but a clamped or paused frame
+  // must not repeatedly clone the same simulation and its reward ledger.
+  const frame = frameSelector(baseWorld, frameSource, frameAt, playback.replay);
+  const behindClock = !playback.replay && frameSource &&
+    now > Date.parse(frameSource.updatedAt) + LIVE_PROJECTION_HORIZON_MS;
   const world = frame?.world || baseWorld;
   const viewNow = frame?.at || now;
   const updates = useAppUpdates();
@@ -166,7 +160,7 @@ export default function App() {
                   {lifeData.life
                     ? playback.replay
                       ? '저장된 일상 재생'
-                      : frame?.behind
+                      : (frame?.behind || behindClock)
                         ? '자동 저장 지연 · 마지막 진행 표시'
                         : '실시간 진행 · 주기적으로 저장'
                     : next > 0

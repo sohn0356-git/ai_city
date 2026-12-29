@@ -18,6 +18,14 @@ export function summarizeActivity(label = '') {
 export function observeWorld(source, now) {
   const world = source;
   const places = new Map([...world.buildings, DUNGEON].map((place) => [place.id, place]));
+  const groups = new Map();
+  const peerIndex = new Map();
+  for (const player of world.players) {
+    const group = groups.get(player.location) || [];
+    peerIndex.set(player.id, group.length);
+    group.push(player);
+    groups.set(player.location, group);
+  }
   const residents = world.players.map((player) => {
     const activity = activityState(player, world, now);
     const plan = activity?.plan;
@@ -35,18 +43,11 @@ export function observeWorld(source, now) {
                 : plan.home);
     }
     const place = places.get(placeId);
-    const peers = world.players.filter((p) => p.location === player.location);
-    const anchor = places.get(player.location) || world.buildings[0];
-    const fallback = residentPoint(
-      anchor,
-      Math.max(
-        0,
-        peers.findIndex((p) => p.id === player.id),
-      ),
-      peers.length,
-    );
-    const position =
-      activity && Number.isFinite(activity.x) && Number.isFinite(activity.y) ? activity : fallback;
+    let position = activity;
+    if (!activity || !Number.isFinite(activity.x) || !Number.isFinite(activity.y)) {
+      const anchor = places.get(player.location) || world.buildings[0];
+      position = residentPoint(anchor, peerIndex.get(player.id), groups.get(player.location).length);
+    }
     const label = ended
       ? '마지막 일정 · ' + (activity?.step?.label || player.currentAction)
       : activity?.label || player.currentAction;
