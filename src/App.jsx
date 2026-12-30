@@ -235,6 +235,7 @@ export default function App() {
                       ) : (
                         <CityStage
                           world={sceneWorld}
+                          observedAt={viewNow}
                           residents={observation.residents}
                           selected={selected?.player.id || null}
                           building={validPlace}

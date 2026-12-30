@@ -5,10 +5,13 @@ import { layoutWorld, WIDTH, HEIGHT } from './mapLayout.mjs';
 import { DUNGEON } from './activity.mjs';
 import { observeWorld } from './observation.mjs';
 import { useMapPinch } from './useMapPinch.mjs';
+import { cityLight, residentRoute, residentVisual } from './map-visuals.mjs';
+import { CityIcon } from './ui/CityIcon';
 
 export default function CityStage({
   world: source,
   residents: providedResidents,
+  observedAt,
   selected: selection,
   building = 'all',
   onSelect,
@@ -48,6 +51,10 @@ export default function CityStage({
   }, []);
   const scale = zoom === 'fit' ? Math.min(width / WIDTH, fitHeight / HEIGHT) : Number(zoom);
   const followed = residents.find((r) => r.player.id === selected);
+  const light = cityLight(observedAt ?? source.lastUpdated);
+  const route = residentRoute(followed);
+  const routePoints = route?.map(p => `${p.x / 100 * WIDTH},${p.y / 100 * HEIGHT}`).join(' ');
+  const destination = route?.at(-1);
   useEffect(() => {
     if (selected) setZoom(current => current === 'fit' ? '1' : current);
   }, [selected]);
@@ -72,7 +79,13 @@ export default function CityStage({
   return (
     <section className="observation-map" aria-label="도시 지도">
       <div className="map-toolbar">
-        <span>{followed ? followed.player.name + ' 따라보기' : '주민과 장소를 눌러보세요'}</span>
+        <span className="map-observation-title">
+          {followed ? followed.player.name + ' 따라보기' : '주민과 장소를 눌러보세요'}
+          <small className="city-clock" data-light={light.phase}>
+            {light.icon && <CityIcon name={light.icon} />}
+            관측 {light.clock} · {light.label}
+          </small>
+        </span>
         <div role="group" aria-label="지도 확대">
           {[
             ['fit', '전체'],
@@ -100,9 +113,22 @@ export default function CityStage({
         <div style={{ width: WIDTH * scale, height: HEIGHT * scale }}>
           <div
             className="city-map visual-map tile-map observation-canvas"
+            data-light={light.phase}
             style={{ width: WIDTH, height: HEIGHT, transform: `scale(${scale})` }}
           >
             <TileGround world={world} />
+            {(light.phase === 'night' || light.phase === 'dusk' || light.phase === 'dawn') && (
+              <div className="city-lights" aria-hidden="true">
+                {world.buildings.map(place => <span key={place.id} style={{ left: `${place.x}%`, top: `${place.y}%` }} />)}
+              </div>
+            )}
+            {route && (
+              <svg className="city-travel-route" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} aria-hidden="true">
+                <polyline className="route-outline" points={routePoints} />
+                <polyline className="route-line" points={routePoints} />
+                <circle className="route-target" cx={destination.x / 100 * WIDTH} cy={destination.y / 100 * HEIGHT} r="12" />
+              </svg>
+            )}
             {world.buildings.map((place) => (
               <button
                 key={place.id}
@@ -131,6 +157,7 @@ export default function CityStage({
               <button
                 key={r.player.id}
                 className={`map-resident ${selected === r.player.id ? 'followed' : 'compact'} ${r.waiting ? '' : r.activity?.kind || ''}`}
+                data-activity={residentVisual(r)}
                 style={{
                   left: `${r.x}%`,
                   top: `${r.y}%`,
@@ -141,12 +168,21 @@ export default function CityStage({
                 aria-label={`${r.player.name}, ${r.phase}, ${r.label}`}
               >
                 {selected === r.player.id && <span className="resident-bubble">{r.summary}</span>}
-                <ResidentAvatar id={r.player.id} />
+                <span className="city-resident-sprite">
+                  <ResidentAvatar id={r.player.id} />
+                  <i className="resident-activity-dot" aria-hidden="true" />
+                </span>
                 <strong>{r.player.name}</strong>
               </button>
             ))}
           </div>
         </div>
+      </div>
+      <div className="city-map-legend" role="group" aria-label="주민 활동 범례">
+        {[['move', '이동'], ['work', '일'], ['social', '대화'], ['rest', '휴식'], ['adventure', '탐험'], ['waiting', '대기']].map(([kind, label]) =>
+          <span key={kind} data-activity={kind}><i />{label}</span>
+        )}
+        {route && <span className="route-caption">점선 · 선택 주민의 이동 경로</span>}
       </div>
       <p className="map-hint">두 손가락으로 확대 · 한 손가락으로 이동</p>
     </section>

@@ -1224,3 +1224,56 @@
 
 /* RPG resident panels */
 .resident-inspector{border:1px solid #b5a47c;border-radius:16px;overflow:hidden;box-shadow:0 6px 20px #243d3020}.resident-inspector .resident-profile{background:linear-gradient(135deg,#233e34,#45664e);color:#fff3d6;padding:16px;border-radius:12px}.resident-inspector .resident-profile h3,.resident-inspector .resident-profile p{color:inherit}.resident-inspector .panel-title button,.survival-summary span,.vital-name{display:inline-flex;align-items:center;gap:6px}.resident-inspector svg,.resident-browser svg{width:18px;height:18px;flex-shrink:0}.vital-name.hp{color:#a63c42}.vital-name.hunger{color:#98601d}.vital-name.energy{color:#26756d}.vital-name.xp{color:#6652a3}.resident-vitals meter,.resident-vitals progress{width:100%;min-width:40px;height:12px;border-radius:8px}.resident-vitals label{display:grid;grid-template-columns:76px minmax(40px,1fr) auto;align-items:center;gap:8px}.resident-browser .search-field{display:flex;align-items:center;gap:8px;padding-inline:10px}.resident-browser .search-field input{flex:1;min-width:0}.resident-card{border-radius:12px;transition:box-shadow .2s,border-color .2s}.resident-card:hover,.resident-card:focus-visible{border-color:#6e8b65;box-shadow:0 3px 12px #294d3c22}.resident-inspector .detail-toggle{min-height:44px;background:#294d3c;color:#fff3d6;border-radius:10px}
+
+/* City atmosphere follows the observed simulation clock, including replay. */
+.map-observation-title { display:flex; flex-direction:column; gap:5px; min-width:0; }
+.city-clock { display:inline-flex; align-items:center; gap:5px; color:#526845; font-size:12px; font-variant-numeric:tabular-nums; }
+.city-clock svg { width:16px; height:16px; color:#a36d1e; }
+.city-clock[data-light="night"] svg { color:#414d8e; }
+.city-clock[data-light="dusk"] svg { color:#b05c37; }
+.observation-canvas[data-light="dawn"] { --city-tone:brightness(.88) sepia(.20) saturate(1.2); --lamp-strength:.32; }
+.observation-canvas[data-light="dusk"] { --city-tone:brightness(.69) sepia(.40) saturate(1.25); --lamp-strength:.72; }
+.observation-canvas[data-light="night"] { --city-tone:brightness(.52) saturate(.62) hue-rotate(24deg); --lamp-strength:.9; }
+.observation-canvas .tile-ground,
+.observation-canvas .building-tile,
+.observation-canvas .dungeon-pixel { filter:var(--city-tone,none); transition:filter .35s ease; }
+.city-lights { position:absolute; inset:0; z-index:1; pointer-events:none; }
+.city-lights > span {
+  position:absolute; width:178px; height:122px; transform:translate(-50%,-12%);
+  background:radial-gradient(ellipse at center,#ffe9a9c9 0%,#f4c66d66 37%,transparent 71%);
+  opacity:var(--lamp-strength,0); pointer-events:none;
+}
+.city-travel-route { position:absolute; inset:0; width:100%; height:100%; z-index:2; pointer-events:none; overflow:hidden; }
+.city-travel-route polyline { fill:none; stroke-linejoin:round; stroke-linecap:round; }
+.city-travel-route .route-outline { stroke:#243e37; stroke-width:7; opacity:.7; }
+.city-travel-route .route-line { stroke:#ffeb9c; stroke-width:4; stroke-dasharray:10 9; }
+.city-travel-route .route-target { stroke:#ffe59a; stroke-width:4; fill:#394f3dbb; }
+.city-resident-sprite { position:relative; display:inline-flex; align-items:center; justify-content:center; isolation:isolate; }
+.city-resident-sprite::before {
+  content:''; position:absolute; z-index:-1; width:34px; height:12px; bottom:1px; left:50%;
+  transform:translateX(-50%); border-radius:50%; background:#1a342e65;
+}
+.resident-activity-dot, .city-map-legend i {
+  display:inline-block; width:11px; height:11px; border-radius:50%;
+  background:var(--activity-color,#65726c); border:1px solid #fffde8; box-shadow:0 1px 2px #26362f99;
+}
+.resident-activity-dot { position:absolute; right:-2px; top:1px; }
+[data-activity="move"] { --activity-color:#409bda; }
+[data-activity="work"] { --activity-color:#4f9b50; }
+[data-activity="social"] { --activity-color:#b868d1; }
+[data-activity="rest"] { --activity-color:#7186bb; }
+[data-activity="adventure"] { --activity-color:#d67b35; }
+[data-activity="waiting"] { --activity-color:#65726c; }
+.app-shell .observation-canvas .map-resident[data-activity="rest"] .resident-avatar { animation:resident-work 2.4s ease-in-out infinite; }
+.city-map-legend { display:flex; align-items:center; flex-wrap:wrap; gap:7px 13px; padding:10px 16px 0; color:#52634b; font-size:11px; }
+.city-map-legend span { display:inline-flex; align-items:center; gap:5px; }
+.city-map-legend i { width:9px; height:9px; }
+.city-map-legend .route-caption { font-weight:600; }
+.map-hint { padding-top:8px; }
+@media (max-width:760px) {
+  .city-map-legend { padding-inline:10px; gap:6px 10px; }
+  .city-clock { font-size:11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .observation-canvas .tile-ground,.observation-canvas .building-tile,.observation-canvas .dungeon-pixel { transition:none; }
+}
