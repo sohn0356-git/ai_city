@@ -37,6 +37,10 @@ test('activity colors distinguish real conversations, travel and ended schedules
   assert.equal(residentVisual({activity:{kind:'working',actionType:'social'}}),'social');
   assert.equal(residentVisual({activity:{kind:'walking'}}),'move');
   assert.equal(residentVisual({activity:{kind:'working'}}),'work');
+  for (const actionType of ['prepare', 'search', 'fight', 'explore']) {
+    assert.equal(residentVisual({activity:{kind:'working',actionType}}),'adventure');
+    assert.equal(residentVisual({activity:{kind:'walking',actionType}}),'move');
+  }
   assert.equal(residentVisual({activity:{kind:'resting'}}),'rest');
   assert.equal(residentVisual({activity:{kind:'fighting'}}),'adventure');
   assert.equal(residentVisual({waiting:true,activity:{kind:'walking'}}),'waiting');

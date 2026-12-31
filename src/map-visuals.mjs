@@ -18,7 +18,7 @@ export function residentVisual(resident) {
   if (resident.activity?.actionType === 'social') return 'social';
   switch (resident.activity?.kind) {
     case 'walking': return 'move';
-    case 'working': return 'work';
+    case 'working': return ['prepare', 'search', 'explore', 'fight'].includes(resident.activity.actionType) ? 'adventure' : 'work';
     case 'resting': return 'rest';
     case 'fighting': return 'adventure';
     default: return 'waiting';
