@@ -5,7 +5,7 @@ import { layoutWorld, WIDTH, HEIGHT } from './mapLayout.mjs';
 import { DUNGEON } from './activity.mjs';
 import { observeWorld } from './observation.mjs';
 import { useMapPinch } from './useMapPinch.mjs';
-import { cityLight, residentRoute, residentVisual } from './map-visuals.mjs';
+import { cityLight, residentRoute, residentVisual, residentHeading } from './map-visuals.mjs';
 import { CityIcon } from './ui/CityIcon';
 
 export default function CityStage({
@@ -153,7 +153,9 @@ export default function CityStage({
               <strong>메아리 동굴</strong>
               <small>현재 {present('dungeon')}명</small>
             </button>
-            {residents.map((r) => (
+            {residents.map((r) => {
+              const heading = residentHeading(r);
+              return (
               <button
                 key={r.player.id}
                 className={`map-resident ${selected === r.player.id ? 'followed' : 'compact'} ${r.waiting ? '' : r.activity?.kind || ''}`}
@@ -171,10 +173,12 @@ export default function CityStage({
                 <span className="city-resident-sprite">
                   <ResidentAvatar id={r.player.id} />
                   <i className="resident-activity-dot" aria-hidden="true" />
+                  {heading !== null && <i className="resident-heading" aria-hidden="true" style={{ '--heading': `${heading}deg` }} />}
                 </span>
                 <strong>{r.player.name}</strong>
               </button>
-            ))}
+              );
+            })}
           </div>
         </div>
       </div>

@@ -1277,3 +1277,24 @@
 @media (prefers-reduced-motion: reduce) {
   .observation-canvas .tile-ground,.observation-canvas .building-tile,.observation-canvas .dungeon-pixel { transition:none; }
 }
+
+/* The avatar keeps its own appearance in rosters, history and the city.
+   The route chevron is a separate overlay, so art does not rotate or distort. */
+.resident-heading {
+  position:absolute; left:50%; bottom:-1px; width:34px; height:12px;
+  transform:translate(-50%,2px) rotate(var(--heading));
+  pointer-events:none; z-index:2;
+}
+.resident-heading::after {
+  content:''; position:absolute; right:-1px; top:2px; width:8px; height:8px;
+  border-top:3px solid #fff4c0; border-right:3px solid #fff4c0;
+  transform:rotate(45deg); filter:drop-shadow(0 1px 1px #263c35);
+}
+.app-shell .observation-canvas .map-resident[data-activity="move"] .resident-avatar {
+  animation:city-step .38s steps(2,end) alternate infinite;
+}
+@keyframes city-step { from{transform:translateY(0)} to{transform:translateY(-3px)} }
+@media (prefers-reduced-motion:reduce) {
+  .app-shell .observation-canvas .map-resident { transition:none; }
+  .app-shell .observation-canvas .map-resident .resident-avatar { animation:none; }
+}
