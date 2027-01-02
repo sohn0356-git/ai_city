@@ -55,3 +55,31 @@ export function residentHeading(resident) {
   }
   return null;
 }
+
+// Presentation-only observation controls. Activity counts are derived from the
+// exact frame (including replay); zero is a legitimate observation.
+export const MAP_ACTIVITIES = [
+  ['move', '이동'], ['work', '일'], ['social', '대화'],
+  ['rest', '휴식'], ['adventure', '탐험'], ['waiting', '대기'],
+];
+export function mapActivityCounts(residents) {
+  const counts = Object.fromEntries(MAP_ACTIVITIES.map(([kind]) => [kind, 0]));
+  for (const resident of residents) counts[residentVisual(resident)]++;
+  return counts;
+}
+
+// Nearer residents draw above those farther back. The selection and keyboard
+// focus are elevated by CSS so a dense crowd never obscures the inspected one.
+export function residentMapDepth(y) {
+  return 10 + Math.round(Math.max(0, Math.min(100, Number.isFinite(y) ? y : 0)) * 10);
+}
+
+export function residentMapOpacity(resident, selected, building, activity) {
+  if (selected && resident.player.id === selected) return 1;
+  if ((selected && activity === 'all' && resident.player.id !== selected) ||
+      (building !== 'all' && resident.placeId !== building) ||
+      (activity !== 'all' && residentVisual(resident) !== activity)) return 0.26;
+  return 1;
+}
+
+export const showMapNames = scale => Number.isFinite(scale) && scale >= 0.85;

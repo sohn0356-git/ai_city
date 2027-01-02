@@ -69,3 +69,35 @@ test('the map read model uses actual paths and waiting/activity status without c
   assert.equal(residentVisual(waiting),'waiting');
   assert.equal(JSON.stringify(world),before);
 });
+
+import { mapActivityCounts, residentMapDepth, residentMapOpacity, showMapNames } from '../src/map-visuals.mjs';
+
+test('activity controls count the exact frame and leave selection, location, and world unchanged', () => {
+  const residents = [
+    { player:{id:'a'},placeId:'farm',y:40,activity:{kind:'walking'} },
+    { player:{id:'b'},placeId:'farm',y:60,activity:{kind:'working',actionType:'social'} },
+    { player:{id:'c'},placeId:'hall',y:60,activity:{kind:'resting'} },
+    { player:{id:'d'},placeId:'hall',waiting:true,activity:{kind:'walking'} },
+  ];
+  const original = JSON.stringify(residents);
+  assert.deepEqual(mapActivityCounts(residents), {move:1,work:0,social:1,rest:1,adventure:0,waiting:1});
+  assert.equal(residentMapOpacity(residents[0],null,'all','move'),1);
+  assert.equal(residentMapOpacity(residents[1],null,'all','move'),.26);
+  assert.equal(residentMapOpacity(residents[2],null,'farm','all'),.26);
+  assert.equal(residentMapOpacity(residents[2],'c','farm','move'),1);
+  assert.equal(residentMapOpacity(residents[0],'c','all','all'),.26);
+  assert.equal(residentMapOpacity(residents[0],'c','all','move'),1);
+  assert.equal(JSON.stringify(residents),original);
+});
+
+test('map names appear only at useful scale and depth increases toward the foreground', () => {
+  assert.equal(showMapNames(.3),false);
+  assert.equal(showMapNames(.849),false);
+  assert.equal(showMapNames(.85),true);
+  assert.equal(showMapNames(1.5),true);
+  assert.equal(showMapNames(NaN),false);
+  assert.ok(residentMapDepth(60)>residentMapDepth(40));
+  assert.equal(residentMapDepth(100),1010);
+  assert.equal(residentMapDepth(Infinity),10);
+  assert.equal(residentMapDepth(-5),10);
+});

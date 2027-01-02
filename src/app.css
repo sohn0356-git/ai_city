@@ -1298,3 +1298,35 @@
   .app-shell .observation-canvas .map-resident { transition:none; }
   .app-shell .observation-canvas .map-resident .resident-avatar { animation:none; }
 }
+
+/* Keep the resident anchor and hit target fixed when zoom changes. Names are
+   overlays rather than part of the sprite box, leaving the overview readable. */
+.app-shell .observation-canvas .map-resident {
+  z-index: var(--resident-depth, 10);
+  width:48px; height:48px; min-height:48px;
+  justify-content:center;
+}
+.app-shell .observation-canvas .map-resident > strong {
+  position:absolute; left:50%; top:100%; transform:translateX(-50%);
+  max-width:132px; overflow:hidden; text-overflow:ellipsis;
+  padding:2px 5px; font-size:14px; pointer-events:none;
+}
+.app-shell .observation-canvas[data-labels="overview"] .map-resident.compact:not(:hover):not(:focus-visible) > strong {
+  visibility:hidden;
+}
+.app-shell .observation-canvas .map-resident:hover,
+.app-shell .observation-canvas .map-resident:focus-visible {
+  z-index:1020; opacity:1 !important;
+}
+.app-shell .observation-canvas .map-resident.followed { z-index:1030; }
+.app-shell .observation-canvas .map-resident:focus-visible { outline:3px solid #ffe49c; }
+.app-shell .city-map-legend { gap:6px; }
+.app-shell .city-map-legend button {
+  display:inline-flex; align-items:center; gap:5px; min-height:38px;
+  padding:6px 9px; border:1px solid #cbd5bf; border-radius:8px;
+  font-size:12px; line-height:1.3; color:#425640; background:#fffdf4;
+}
+.app-shell .city-map-legend button[aria-pressed="true"] {
+  background:#294d3c; border-color:#294d3c; color:#fff9e9;
+}
+.city-map-legend button b { font-variant-numeric:tabular-nums; color:inherit; }

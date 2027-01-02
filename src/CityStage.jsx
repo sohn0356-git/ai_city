@@ -5,7 +5,7 @@ import { layoutWorld, WIDTH, HEIGHT } from './mapLayout.mjs';
 import { DUNGEON } from './activity.mjs';
 import { observeWorld } from './observation.mjs';
 import { useMapPinch } from './useMapPinch.mjs';
-import { cityLight, residentRoute, residentVisual, residentHeading } from './map-visuals.mjs';
+import { cityLight, residentRoute, residentVisual, residentHeading, MAP_ACTIVITIES, mapActivityCounts, residentMapDepth, residentMapOpacity, showMapNames } from './map-visuals.mjs';
 import { CityIcon } from './ui/CityIcon';
 
 export default function CityStage({
@@ -36,6 +36,7 @@ export default function CityStage({
   const viewport = useRef(null);
   const [width, setWidth] = useState(760);
   const [zoom, setZoom] = useState('fit');
+  const [activityFilter, setActivityFilter] = useState('all');
   const [fitHeight, setFitHeight] = useState(() => window.innerHeight * 0.65);
   const suppressClick = useMapPinch(viewport, setZoom);
   useEffect(() => {
@@ -72,10 +73,7 @@ export default function CityStage({
     return counts;
   }, [residents]);
   const present = (id) => occupancy.get(id) || 0;
-  const opacity = (r) =>
-    (selected && r.player.id !== selected) || (building !== 'all' && r.placeId !== building)
-      ? 0.3
-      : 1;
+  const activityCounts = useMemo(() => mapActivityCounts(residents), [residents]);
   return (
     <section className="observation-map" aria-label="도시 지도">
       <div className="map-toolbar">
@@ -114,6 +112,7 @@ export default function CityStage({
           <div
             className="city-map visual-map tile-map observation-canvas"
             data-light={light.phase}
+            data-labels={showMapNames(scale) ? 'detail' : 'overview'}
             style={{ width: WIDTH, height: HEIGHT, transform: `scale(${scale})` }}
           >
             <TileGround world={world} />
@@ -163,7 +162,8 @@ export default function CityStage({
                 style={{
                   left: `${r.x}%`,
                   top: `${r.y}%`,
-                  opacity: opacity(r),
+                  opacity: residentMapOpacity(r, selected, building, activityFilter),
+                  '--resident-depth': residentMapDepth(r.y),
                   '--walk-duration': '1s',
                 }}
                 onClick={() => onSelect(r.player.id)}
@@ -182,13 +182,20 @@ export default function CityStage({
           </div>
         </div>
       </div>
-      <div className="city-map-legend" role="group" aria-label="주민 활동 범례">
-        {[['move', '이동'], ['work', '일'], ['social', '대화'], ['rest', '휴식'], ['adventure', '탐험'], ['waiting', '대기']].map(([kind, label]) =>
-          <span key={kind} data-activity={kind}><i />{label}</span>
+      <div className="city-map-legend" role="group" aria-label="주민 활동 보기">
+        <button type="button" aria-pressed={activityFilter === 'all'} onClick={() => setActivityFilter('all')}>
+          전체 <b>{residents.length}</b>
+        </button>
+        {MAP_ACTIVITIES.map(([kind, label]) =>
+          <button key={kind} type="button" data-activity={kind}
+            aria-pressed={activityFilter === kind}
+            onClick={() => setActivityFilter(current => current === kind ? 'all' : kind)}>
+            <i aria-hidden="true" />{label} <b>{activityCounts[kind]}</b>
+          </button>
         )}
         {route && <span className="route-caption">점선 · 선택 주민의 이동 경로</span>}
       </div>
-      <p className="map-hint">두 손가락으로 확대 · 한 손가락으로 이동</p>
+      <p className="map-hint">두 손가락으로 확대 · 한 손가락으로 이동 · 활동을 눌러 주민 강조</p>
     </section>
   );
 }
