@@ -82,4 +82,38 @@ export function residentMapOpacity(resident, selected, building, activity) {
   return 1;
 }
 
-export const showMapNames = scale => Number.isFinite(scale) && scale >= 0.85;
+export const showMapNames = scale => Number.isFinite(scale) && scale >= 1.25;
+
+// When storage is behind, show a bounded local preview from the last real
+// snapshot as it evolves rather than jumping to its frozen horizon instantly.
+// Never claim this is the actual wall-clock state or persist a preview.
+export function observationClock(updatedAt, now, seenAt, horizon = 10 * 60000) {
+  const saved = Date.parse(updatedAt);
+  if (![saved, now, seenAt, horizon].every(Number.isFinite) || horizon <= 0)
+    return { at: null, delayed: false };
+  const delayed = seenAt > saved + horizon;
+  const elapsed = Math.max(0, now - seenAt);
+  const time = delayed ? saved + Math.floor(elapsed / 5000) * 5000 : now;
+  return { at: Math.max(saved, Math.min(saved + horizon, time)), delayed };
+}
+
+export function residentActivityCue(resident) {
+  const type = resident?.waiting ? null : resident?.activity?.actionType;
+  const cues = {
+    move: ['이동', 'map'], work: ['작업', 'zap'], buy_food: ['장보기', 'coins'],
+    social: ['대화', 'users'], eat: ['식사', 'utensils'], rest: ['휴식', 'moon'],
+    treat: ['치료', 'heart'], prepare: ['준비', 'sparkles'], search: ['수색', 'search'],
+    explore: ['탐험', 'sparkles'], fight: ['전투', 'zap'],
+  };
+  const fallback = { move:['이동','map'], work:['작업','zap'], social:['대화','users'],
+    rest:['휴식','moon'], adventure:['탐험','sparkles'], waiting:['대기',null] };
+  const [label, icon] = (Object.hasOwn(cues, type) ? cues[type] : fallback[residentVisual(resident || {})]);
+  return { label, icon };
+}
+
+export function residentActivityCaption(resident) {
+  const cue = residentActivityCue(resident);
+  if (resident?.waiting || resident?.activity?.kind === 'walking' || !resident?.activity) return cue.label;
+  const label = typeof resident.summary === 'string' ? resident.summary.trim() : '';
+  return label ? Array.from(label).slice(0, 24).join('') + (Array.from(label).length > 24 ? '…' : '') : cue.label;
+}

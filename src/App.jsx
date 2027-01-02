@@ -4,7 +4,9 @@ import useWorld from './hooks/useWorld';
 import useClock from './hooks/useClock';
 import useLife from './hooks/useLife';
 import useLifePlayback from './hooks/useLifePlayback';
-import { liveProjectionTarget, LIVE_PROJECTION_HORIZON_MS } from './simulation/replay.mjs';
+import { LIVE_PROJECTION_HORIZON_MS } from './simulation/replay.mjs';
+import { observationClock, residentActivityCaption } from './map-visuals.mjs';
+import ResidentAvatar from './ResidentAvatar';
 import { createObservationFrameSelector } from './simulation/observation-frame.mjs';
 import LifeTimeline from './ui/LifeTimeline';
 import useAppUpdates from './hooks/useAppUpdates';
@@ -31,9 +33,9 @@ export default function App() {
   const playback = useLifePlayback(lifeData.life, now);
   const frameSelector = useMemo(() => createObservationFrameSelector(), []);
   const frameSource = playback.replay ? playback.state : lifeData.life;
-  const frameAt = playback.replay
-    ? playback.time
-    : frameSource ? liveProjectionTarget(frameSource, now) : null;
+  const arrival = useMemo(() => Date.now(), [lifeData.life?.updatedAt]);
+  const viewClock = frameSource ? observationClock(frameSource.updatedAt, now, arrival, LIVE_PROJECTION_HORIZON_MS) : null;
+  const frameAt = playback.replay ? playback.time : viewClock?.at ?? null;
   // The wall clock still drives the status, but a clamped or paused frame
   // must not repeatedly clone the same simulation and its reward ledger.
   const frame = frameSelector(baseWorld, frameSource, frameAt, playback.replay);
@@ -44,6 +46,8 @@ export default function App() {
   const updates = useAppUpdates();
   const [selection, dispatch] = useReducer(observationReducer, initialSelection);
   const [dungeon, setDungeon] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  const [timelineOpen, setTimelineOpen] = useState(false);
   const sceneWorld = useMemo(
     () =>
       baseWorld
@@ -57,13 +61,6 @@ export default function App() {
     [sceneWorld, world, viewNow],
   );
   useEffect(() => {
-    if (selection.residentId && window.matchMedia('(max-width:800px)').matches) {
-      document
-        .querySelector('.resident-inspector')
-        ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-  }, [selection.residentId, selection.view]);
-  useEffect(() => {
     if (
       !playback.replay &&
       world &&
@@ -75,15 +72,17 @@ export default function App() {
   const selected = observation?.residents.find((r) => r.player.id === selection.residentId);
   const validPlace = observation?.places.has(selection.placeId) ? selection.placeId : 'all';
   const follow = (id) => {
+    setDetailsOpen(false);
     dispatch({ type: 'resident', id });
     dispatch({ type: 'view', view: 'city' });
   };
   const place = (id) => {
+    setDetailsOpen(false);
     dispatch({ type: 'place', id: id || 'all' });
     dispatch({ type: 'view', view: 'city' });
     setDungeon(false);
   };
-  const reset = () => dispatch({ type: 'reset' });
+  const reset = () => { setDetailsOpen(false); dispatch({ type: 'reset' }); };
   const replayRecord = (record) => {
     playback.seek(Date.parse(record.startsAt) - (record.type === 'death' ? 1000 : 0));
     follow(record.actorId);
@@ -93,9 +92,8 @@ export default function App() {
     reset();
     setDungeon(false);
   }
-  const next = world ? Date.parse(world.nextUpdateAt) - now : 0;
   return (
-    <main className="app-shell">
+    <main className={`app-shell ${session.user && selection.view === 'city' ? 'city-observer-shell' : ''}`}>
       {updates.worker && (
         <div className="update-notice" role="status" style={{position:'sticky',top:0,zIndex:1000,margin:'0 0 12px',background:'#e4efd9'}}>
           새 버전이 준비됐어요.<button onClick={updates.update} style={{minHeight:44,fontWeight:700}}><CityIcon name="refresh-cw"/>업데이트</button>
@@ -151,30 +149,12 @@ export default function App() {
             error ? <div className="empty-state" role="alert">도시를 불러오지 못했어요.</div> : <CityLoading/>
           ) : (
             <>
-              <div className="world-status">
-                <span>
-                  {world.players.length}명{world.lifeSurvival ? '/100' : ''} ·{' '}
-                  {lifeData.life ? '자율 생활' : world.cycle + '회차'}
-                </span>
-                <span>
-                  {lifeData.life
-                    ? playback.replay
-                      ? '저장된 일상 재생'
-                      : (frame?.behind || behindClock)
-                        ? '자동 저장 지연 · 마지막 진행 표시'
-                        : '실시간 진행 · 주기적으로 저장'
-                    : next > 0
-                      ? '다음 갱신 약 ' + Math.ceil(next / 60000) + '분 후'
-                      : '새 일정 대기 · 마지막 기록 표시 중'}
-                </span>
-                <span>실제 갱신 {formatDate(world.lastUpdated)}</span>
-                {world.lifeSurvival && (
-                  <span>
-                    신규 입주 {world.lifePopulation.arrivals}명 · 사망 {world.lifePopulation.deaths}
-                    명
-                  </span>
-                )}
-              </div>
+              {selection.view !== 'city' && (
+                <div className="world-status">
+                  <span>{world.players.length}명</span>
+                  <span>저장 {formatDate(world.lastUpdated)}</span>
+                </div>
+              )}
               {lifeData.error && (
                 <div className="app-alert" role="alert">
                   {lifeData.error}
@@ -183,38 +163,22 @@ export default function App() {
               )}
               {selection.view === 'city' && (
                 <>
-                  <div className="screen-title">
-                    <div>
-                      <h1>{dungeon ? '메아리 동굴' : '우리 동네'}</h1>
-                      <p>
-                        {dungeon
-                          ? '주민들의 탐험을 지켜보세요.'
-                          : '지도에서 주민과 장소를 골라보세요.'}
-                      </p>
+                  <div className="city-observer-toolbar">
+                    <div className="city-observer-status">
+                      <b>{world.players.length}명</b>
+                      <span>{playback.replay ? '기록 재생' : !lifeData.life ? '최근 저장' :
+                        behindClock ? (viewClock?.at < Date.parse(frameSource.updatedAt) + LIVE_PROJECTION_HORIZON_MS
+                          ? '저장 지연 · 예상 진행' : '저장 지연 · 갱신 대기') :
+                        frame?.provisional ? '실시간 예상 진행' : '실시간 관측'}</span>
+                      <small>저장 {formatDate(world.lastUpdated)}</small>
                     </div>
-                    <div>
-                      {dungeon ? (
-                        <button onClick={() => setDungeon(false)}>← 도시로</button>
-                      ) : (
-                        <button onClick={() => setDungeon(true)}>동굴 둘러보기 ↗</button>
-                      )}
-                      {(selected || validPlace !== 'all') && (
-                        <button className="text-button" onClick={reset}>
-                          전체 보기
-                        </button>
-                      )}
+                    <div className="city-observer-actions">
+                      {playback.replay && <button onClick={playback.live}>현재</button>}
+                      <button onClick={() => setDungeon(!dungeon)}>{dungeon ? '도시' : '동굴'}</button>
+                      {(selected || validPlace !== 'all') && <button onClick={reset}>전체</button>}
                     </div>
                   </div>
-                  {lifeData.life && (
-                    <LifeTimeline
-                      life={lifeData.life}
-                      playback={playback}
-                      history={lifeData.history}
-                      selected={selected?.player.id}
-                      onRecord={replayRecord}
-                    />
-                  )}
-                  <div className="city-layout">
+                  <div className="city-layout city-map-first">
                     <div className="city-stage-panel">
                       {dungeon ? (
                         <Suspense
@@ -236,6 +200,8 @@ export default function App() {
                         <CityStage
                           world={sceneWorld}
                           observedAt={viewNow}
+                          mapFirst
+                          motionSeconds={!playback.replay && viewClock?.delayed ? 5 : 1}
                           residents={observation.residents}
                           selected={selected?.player.id || null}
                           building={validPlace}
@@ -245,37 +211,42 @@ export default function App() {
                         />
                       )}
                     </div>
-                    <div className="city-sidebar">
-                      {selected ? (
-                        <ResidentInspector
-                          key={selected.player.id}
-                          resident={selected}
-                          world={world}
-                          now={viewNow}
-                          onClose={reset}
-                          onSelect={follow}
-                        />
-                      ) : validPlace !== 'all' ? (
-                        <PlaceInspector
-                          placeId={validPlace}
-                          observation={observation}
-                          now={viewNow}
-                          onClose={reset}
-                          onPlace={place}
-                          onSelect={follow}
-                        />
-                      ) : (
-                        <ResidentList
-                          residents={observation.residents}
-                          places={observation.places}
-                          placeId="all"
-                          onPlace={place}
-                          onSelect={follow}
-                          compact
-                        />
-                      )}
-                    </div>
                   </div>
+                  {selected && (
+                    <section className="city-quick-inspect" aria-label="선택한 주민">
+                      <ResidentAvatar id={selected.player.id} />
+                      <div>
+                        <b>{selected.player.name}</b>
+                        <span>{selected.location} · {residentActivityCaption(selected)}</span>
+                      </div>
+                      <button aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}>상세</button>
+                      <button aria-label="주민 선택 해제" onClick={reset}><CityIcon name="x" /></button>
+                    </section>
+                  )}
+                  {!selected && validPlace !== 'all' && (
+                    <section className="city-quick-inspect" aria-label="선택한 장소">
+                      <div><b>{observation.places.get(validPlace)?.name}</b>
+                        <span>{observation.residents.filter(r => r.placeId === validPlace).length}명</span></div>
+                      <button aria-expanded={detailsOpen} onClick={() => setDetailsOpen(!detailsOpen)}>상세</button>
+                      <button aria-label="장소 선택 해제" onClick={reset}><CityIcon name="x" /></button>
+                    </section>
+                  )}
+                  {detailsOpen && (selected || validPlace !== 'all') && (
+                    <div className="city-expanded-details">
+                      {selected ? <ResidentInspector key={selected.player.id} resident={selected} world={world}
+                        now={viewNow} onClose={reset} onSelect={follow} />
+                        : <PlaceInspector placeId={validPlace} observation={observation} now={viewNow}
+                          onClose={reset} onPlace={place} onSelect={follow} />}
+                    </div>
+                  )}
+                  {lifeData.life && (
+                    <details className="city-history-fold" open={timelineOpen}
+                      onToggle={e => setTimelineOpen(e.currentTarget.open)}>
+                      <summary>지난 기록</summary>
+                      {timelineOpen && <LifeTimeline life={lifeData.life}
+                        playback={playback} history={lifeData.history} selected={selected?.player.id} onRecord={replayRecord} />}
+                    </details>
+                  )}
                 </>
               )}
               {selection.view === 'residents' && (

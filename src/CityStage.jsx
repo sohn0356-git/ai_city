@@ -5,13 +5,15 @@ import { layoutWorld, WIDTH, HEIGHT } from './mapLayout.mjs';
 import { DUNGEON } from './activity.mjs';
 import { observeWorld } from './observation.mjs';
 import { useMapPinch } from './useMapPinch.mjs';
-import { cityLight, residentRoute, residentVisual, residentHeading, MAP_ACTIVITIES, mapActivityCounts, residentMapDepth, residentMapOpacity, showMapNames } from './map-visuals.mjs';
+import { cityLight, residentRoute, residentVisual, residentHeading, MAP_ACTIVITIES, mapActivityCounts, residentMapDepth, residentMapOpacity, showMapNames, residentActivityCue, residentActivityCaption } from './map-visuals.mjs';
 import { CityIcon } from './ui/CityIcon';
 
 export default function CityStage({
   world: source,
   residents: providedResidents,
   observedAt,
+  motionSeconds = 1,
+  mapFirst = false,
   selected: selection,
   building = 'all',
   onSelect,
@@ -35,15 +37,18 @@ export default function CityStage({
   const selected = selection === 'all' ? null : selection;
   const viewport = useRef(null);
   const [width, setWidth] = useState(760);
-  const [zoom, setZoom] = useState('fit');
+  const [zoom, setZoom] = useState(mapFirst ? '1' : 'fit');
   const [activityFilter, setActivityFilter] = useState('all');
-  const [fitHeight, setFitHeight] = useState(() => window.innerHeight * 0.65);
+  const [fitHeight, setFitHeight] = useState(() => window.innerHeight * 0.72);
   const suppressClick = useMapPinch(viewport, setZoom);
   useEffect(() => {
     const node = viewport.current;
+    // Start at the town center at walking scale, not a tiny full-map overview.
+    if (mapFirst) node.scrollTo({ left: Math.max(0, (WIDTH - node.clientWidth) / 2),
+      top: Math.max(0, (HEIGHT - node.clientHeight) / 2), behavior: 'instant' });
     const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
     observer.observe(node);
-    const resize = () => setFitHeight(window.innerHeight * 0.65);
+    const resize = () => setFitHeight(window.innerHeight * 0.72);
     window.addEventListener('resize', resize);
     return () => {
       observer.disconnect();
@@ -78,10 +83,10 @@ export default function CityStage({
     <section className="observation-map" aria-label="도시 지도">
       <div className="map-toolbar">
         <span className="map-observation-title">
-          {followed ? followed.player.name + ' 따라보기' : '주민과 장소를 눌러보세요'}
+          {followed && <b>{followed.player.name} · {followed.location}</b>}
           <small className="city-clock" data-light={light.phase}>
             {light.icon && <CityIcon name={light.icon} />}
-            관측 {light.clock} · {light.label}
+            {light.clock} · {light.label}
           </small>
         </span>
         <div role="group" aria-label="지도 확대">
@@ -113,6 +118,7 @@ export default function CityStage({
             className="city-map visual-map tile-map observation-canvas"
             data-light={light.phase}
             data-labels={showMapNames(scale) ? 'detail' : 'overview'}
+            data-action-icons={scale >= .75 ? 'yes' : 'no'}
             style={{ width: WIDTH, height: HEIGHT, transform: `scale(${scale})` }}
           >
             <TileGround world={world} />
@@ -154,6 +160,7 @@ export default function CityStage({
             </button>
             {residents.map((r) => {
               const heading = residentHeading(r);
+              const cue = residentActivityCue(r);
               return (
               <button
                 key={r.player.id}
@@ -164,15 +171,16 @@ export default function CityStage({
                   top: `${r.y}%`,
                   opacity: residentMapOpacity(r, selected, building, activityFilter),
                   '--resident-depth': residentMapDepth(r.y),
-                  '--walk-duration': '1s',
+                  '--walk-duration': `${motionSeconds}s`,
                 }}
                 onClick={() => onSelect(r.player.id)}
                 aria-label={`${r.player.name}, ${r.phase}, ${r.label}`}
               >
-                {selected === r.player.id && <span className="resident-bubble">{r.summary}</span>}
+                {selected === r.player.id && <span className="resident-bubble city-action-bubble">{r.location} · {residentActivityCaption(r)}</span>}
                 <span className="city-resident-sprite">
                   <ResidentAvatar id={r.player.id} />
                   <i className="resident-activity-dot" aria-hidden="true" />
+                  {cue.icon && <i className="resident-action-icon" aria-hidden="true"><CityIcon name={cue.icon} /></i>}
                   {heading !== null && <i className="resident-heading" aria-hidden="true" style={{ '--heading': `${heading}deg` }} />}
                 </span>
                 <strong>{r.player.name}</strong>
@@ -195,7 +203,7 @@ export default function CityStage({
         )}
         {route && <span className="route-caption">점선 · 선택 주민의 이동 경로</span>}
       </div>
-      <p className="map-hint">두 손가락으로 확대 · 한 손가락으로 이동 · 활동을 눌러 주민 강조</p>
+
     </section>
   );
 }

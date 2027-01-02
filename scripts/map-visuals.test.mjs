@@ -92,12 +92,40 @@ test('activity controls count the exact frame and leave selection, location, and
 
 test('map names appear only at useful scale and depth increases toward the foreground', () => {
   assert.equal(showMapNames(.3),false);
-  assert.equal(showMapNames(.849),false);
-  assert.equal(showMapNames(.85),true);
+  assert.equal(showMapNames(1.249),false);
+  assert.equal(showMapNames(1.25),true);
   assert.equal(showMapNames(1.5),true);
   assert.equal(showMapNames(NaN),false);
   assert.ok(residentMapDepth(60)>residentMapDepth(40));
   assert.equal(residentMapDepth(100),1010);
   assert.equal(residentMapDepth(Infinity),10);
   assert.equal(residentMapDepth(-5),10);
+});
+
+
+import { observationClock, residentActivityCue, residentActivityCaption } from '../src/map-visuals.mjs';
+
+test('delayed world preview moves from the last saved timestamp and stops at the existing horizon', () => {
+  const saved = Date.parse('2026-12-18T04:41:28.611Z');
+  const seen = saved + 15 * 86400000;
+  const stamp = new Date(saved).toISOString();
+  assert.deepEqual(observationClock(stamp, seen, seen), {at:saved, delayed:true});
+  assert.equal(observationClock(stamp, seen+4999, seen).at, saved);
+  assert.equal(observationClock(stamp, seen+5000, seen).at, saved+5000);
+  assert.equal(observationClock(stamp, seen+600001, seen).at, saved+600000);
+  assert.deepEqual(observationClock(stamp, saved+1000, saved+1000), {at:saved+1000, delayed:false});
+  assert.deepEqual(observationClock(stamp, saved+800000, saved+1000), {at:saved+600000, delayed:false});
+});
+
+test('compact activity cues use actual stored action types and never invent a current task', () => {
+  for(const [actionType,label] of [['move','이동'],['social','대화'],['eat','식사'],['buy_food','장보기'],['fight','전투'],['rest','휴식'],['treat','치료']])
+    assert.equal(residentActivityCue({activity:{actionType}}).label,label);
+  assert.deepEqual(residentActivityCue({waiting:true,activity:{kind:'walking',actionType:'move'}}),{label:'대기',icon:null});
+  assert.equal(residentActivityCue({activity:{actionType:'__proto__'}}).label,'대기');
+});
+
+test('the short caption keeps the stored task rather than a generic label', () => {
+  assert.equal(residentActivityCaption({activity:{kind:'working',actionType:'work'},summary:'기록 읽고 연구하기'}),'기록 읽고 연구하기');
+  assert.equal(residentActivityCaption({activity:{kind:'walking',actionType:'move'},summary:'농장 → 시장'}),'이동');
+  assert.equal(residentActivityCaption({waiting:true,summary:'이전 작업'}),'대기');
 });

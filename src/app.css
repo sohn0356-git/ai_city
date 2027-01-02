@@ -1330,3 +1330,47 @@
   background:#294d3c; border-color:#294d3c; color:#fff9e9;
 }
 .city-map-legend button b { font-variant-numeric:tabular-nums; color:inherit; }
+
+/* The city is the main screen, not a report. Keep historical and resident detail
+   panels off the canvas unless the observer opens them. */
+.city-observer-shell .app-header { padding-bottom:8px; }
+.city-observer-shell .app-brand small { display:none; }
+.city-observer-shell .main-navigation { padding:7px 0 4px; }
+.city-observer-toolbar { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:6px 0; }
+.city-observer-status { display:flex; align-items:center; flex-wrap:wrap; gap:4px 8px; font-size:12px; min-width:0; }
+.city-observer-status small { font-size:11px; color:#77816d; }
+.city-observer-actions { display:flex; gap:4px; flex-shrink:0; }
+.app-shell .city-observer-actions button { padding:5px 9px; font-size:12px; }
+.city-layout.city-map-first { display:block; }
+.city-map-first .observation-viewport { max-height:72dvh; min-height:0; }
+.city-map-first .observation-viewport > div { margin-inline:auto; }
+.city-map-first .map-toolbar { padding:5px 10px; gap:6px; }
+.city-map-first .map-toolbar > div { margin-left:auto; }
+.city-map-first .map-toolbar button { min-height:36px; padding:5px 8px; }
+.city-map-first .city-map-legend { padding:6px 8px; overflow:auto; flex-wrap:nowrap; scrollbar-width:thin; }
+.city-map-first .city-map-legend button { flex-shrink:0; min-height:40px; }
+.city-quick-inspect { display:flex; align-items:center; gap:10px; border:1px solid #d5ddcd; background:#fffdf4; border-radius:12px; padding:8px 10px; margin-top:8px; }
+.city-quick-inspect > div { flex:1; min-width:0; }
+.city-quick-inspect b,.city-quick-inspect span { display:block; line-height:1.4; }
+.city-quick-inspect > div span { color:#596d50; font-size:12px; }
+.city-quick-inspect > .resident-avatar { flex-shrink:0; }
+.app-shell .city-quick-inspect button { padding:5px 10px; flex-shrink:0; }
+.city-expanded-details { margin-top:8px; padding:10px; border:1px solid #dfe3d7; border-radius:12px; background:#fffef9; }
+.city-history-fold { margin-top:10px; border:1px solid #dfe3d7; border-radius:10px; background:#fffdf4; padding:0 10px; }
+.city-history-fold > summary { font-size:12px; }
+.app-shell .city-map-first .observation-canvas .map-resident { transition:left var(--walk-duration,1s) linear,top var(--walk-duration,1s) linear,opacity .2s; }
+.resident-action-icon { position:absolute; right:-8px; top:-6px; border-radius:50%; width:21px; height:21px; display:grid; place-items:center; background:#263e34; color:#fff5d6; border:1px solid #fff5d6; pointer-events:none; }
+.app-shell .observation-canvas .map-resident .resident-action-icon svg { width:13px; height:13px; animation:none !important; filter:none; }
+.observation-canvas[data-action-icons="no"] .resident-action-icon { display:none; }
+.observation-canvas[data-labels="detail"] .resident-action-icon + .resident-heading { bottom:-2px; }
+.observation-canvas[data-action-icons="yes"] .resident-activity-dot:has(+.resident-action-icon) { display:none; }
+.city-action-bubble { width:max-content; max-width:140px; bottom:56px; padding:4px 7px; }
+@media(max-width:560px) {
+  .city-observer-shell { padding:8px 7px 20px; }
+  .city-observer-status small { flex-basis:100%; }
+  .city-observer-shell .main-navigation button { min-width:0; }
+  .city-map-first .map-toolbar button { min-width:0; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .app-shell .city-map-first .observation-canvas .map-resident { transition:none; }
+}
